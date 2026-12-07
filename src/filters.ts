@@ -1,4 +1,5 @@
 import type { Controls } from "./styles";
+import { renderGallery } from "./gallery";
 
 const clamp = (n: number, max = 255) => Math.max(0, Math.min(max, n));
 const luma = (r: number, g: number, b: number) =>
@@ -119,6 +120,8 @@ export function renderStyle(
     src[i + 3] = 255;
     gray[p] = luma(src[i], src[i + 1], src[i + 2]);
   }
+  const gallery = renderGallery(src, gray, out, w, h, controls);
+  if (gallery) return gallery;
   const scale = Math.max(0.8, Math.min(w, h) / 750);
   const blurred =
     style === "pencil" || style === "manga"

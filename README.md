@@ -1,6 +1,6 @@
 # Inkroom · Image Style Studio
 
-A browser-based photo studio built with React, Vite, TypeScript and Tailwind CSS. Drop in a photograph, choose one of six media, drag the comparison handle, and download the finished PNG. The included Alpine landscape lets you try the controls immediately.
+A browser-based photo studio built with React, Vite, TypeScript and Tailwind CSS. Drop in a photograph, choose one of 21 styles, drag the comparison handle, and download the finished PNG. The included Alpine landscape lets you try the controls immediately.
 
 ## Run the prebuilt studio
 
@@ -71,6 +71,8 @@ The workflow installs the locked dependencies, prepares the model, type-checks t
 | Fine Ink | Tone-dependent directional cross-hatching with Sobel outlines on warm paper. |
 | Watercolor | Edge-preserving pigment smoothing, translucent washes, paper tooth and edge darkening. |
 
+The library also includes Cyberpunk Neon, Stained Glass, Risograph Poster, Cut-Paper Collage, Retro Game Portrait, Constellation Map, Woodblock Print, Claymation, Thermal Vision, Embroidered Patch, Scratchboard, VHS Freeze-Frame, Topographic Atlas, Cyanotype, and Long-Exposure Light Painting.
+
 ## Resolution and performance
 
 A detached HTML canvas decodes the image at its exact `naturalWidth × naturalHeight`. A dedicated worker processes the full pixel array. A second detached canvas encodes the full-size PNG. CSS scales only the on-screen comparison. The pencil filter uses the original coordinates throughout, preserving facial geometry. Style strength and the learned mask can change visible fine detail, including hair or low-contrast edges.
@@ -86,13 +88,14 @@ src/
   main.tsx                   React entry
   styles.ts                  Preset catalog and types
   filters.ts                 Full-resolution pixel algorithms
+  gallery.ts                 Fifteen additional procedural styles
   isolate.ts                 Border analysis and local segmentation
   render.worker.ts           Worker entry for pixel processing
   studio.css                 Tailwind and responsive studio styles
 scripts/prepare-model.mjs     Version-pinned, hash-checked model provisioning
 public/
   sample.jpg                 Bundled Alpine photograph
-  presets/                   Six thumbnails derived from the actual filters
+  presets/                   Preset thumbnails derived from the actual filters
   SAMPLE.txt                 Sample photo credits and license
   notices/                   Third-party license notices
   model/                     Generated and gitignored model/runtime chunks
@@ -110,4 +113,4 @@ README.md
 
 ## Licensing
 
-Studio source is provided under AGPL-3.0-only. The bundled photo and its six stylized thumbnails are credited separately in [SAMPLE.txt](public/SAMPLE.txt). The model and background-removal integration are distributed by IMG.LY. Dependency notices are included in `public/notices/`. Keep the corresponding source available alongside a publicly distributed build. [IMG.LY background removal](https://github.com/imgly/background-removal-js)
+Studio source is provided under AGPL-3.0-only. The bundled photo and its stylized thumbnails are credited separately in [SAMPLE.txt](public/SAMPLE.txt). The model and background-removal integration are distributed by IMG.LY. Dependency notices are included in `public/notices/`. Keep the corresponding source available alongside a publicly distributed build. [IMG.LY background removal](https://github.com/imgly/background-removal-js)

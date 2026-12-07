@@ -453,7 +453,7 @@ export default function App() {
               <Aperture size={20} />
               Style library
             </h2>
-            <span>6 presets</span>
+            <span>{presets.length} presets</span>
           </div>
           <div className="cards">
             {presets.map((p) => (
