@@ -33,6 +33,31 @@ function gaussian(gray: Uint8Array, w: number, h: number, sigma: number) {
     }
   return result;
 }
+// Smooth small tonal fluctuations before color dodge amplifies them.
+// High-contrast boundaries contribute little to their neighbors' averages.
+function smoothPencilTones(gray: Uint8Array, w: number, h: number) {
+  const source = gray.slice();
+  const weights = Array.from({ length: 256 }, (_, delta) =>
+    Math.exp(-(delta * delta) / (2 * 12 * 12)),
+  );
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x, center = source[p];
+      let sum = 0, total = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const row = clamp(y + dy, h - 1) * w;
+        for (let dx = -1; dx <= 1; dx++) {
+          const value = source[row + clamp(x + dx, w - 1)];
+          const weight = (dy === 0 ? 2 : 1) * (dx === 0 ? 2 : 1) *
+            weights[Math.abs(value - center)];
+          sum += value * weight;
+          total += weight;
+        }
+      }
+      gray[p] = Math.round(sum / total);
+    }
+  }
+}
 // Rolling column sums of R, G, B, luminance and squared luminance.
 // Upper and lower bands overlap on the center row as in the Kuwahara filter.
 function kuwahara(src: Uint8ClampedArray, w: number, h: number, r: number) {
@@ -122,6 +147,7 @@ export function renderStyle(
   }
   const gallery = renderGallery(src, gray, out, w, h, controls);
   if (gallery) return gallery;
+  if (style === "pencil") smoothPencilTones(gray, w, h);
   const scale = Math.max(0.8, Math.min(w, h) / 750);
   const blurred =
     style === "pencil" || style === "manga"
@@ -163,7 +189,7 @@ export function renderStyle(
         2 * gray[u + x] -
         gray[u + r];
       const edge = Math.min(255, Math.hypot(gx, gy) / 3),
-        grain = noise(x, y),
+        grain = style === "pencil" || style === "crayon" ? 0 : noise(x, y),
         tone = gain(v);
       let R = 255,
         G = 255,
@@ -182,8 +208,7 @@ export function renderStyle(
                 (255 - dodge) * strength * (1.5 + 2 * d) -
                 (255 - tone) * 0.16 -
                 hatch -
-                edge * d * 0.3 -
-                grain * 3,
+                edge * d * 0.3,
             );
       } else if (style === "manga") {
         const radius = period * Math.sqrt((255 - tone) / 255) * 0.55;
@@ -242,12 +267,7 @@ export function renderStyle(
             nearest = color;
           }
         }
-        const fleck = grain > 0.86 || tone > 244;
-        const waxAmount = fleck
-          ? 0
-          : 0.66 +
-            0.25 * noise(x >> 2, y >> 1) +
-            0.07 * Math.sin((x + y) * 0.7);
+        const waxAmount = tone > 244 ? 0 : 0.84;
         [R, G, B] = nearest.map((c) => 251 + (c - 251) * waxAmount);
       } else {
         const L = luma(smooth[i], smooth[i + 1], smooth[i + 2]);
@@ -270,7 +290,7 @@ export function renderStyle(
       out[i + 3] = 255;
     }
   if (style === "crayon") {
-    // Shift connected contour samples with a smooth wobble plus seeded jitter.
+    // Move adjacent contour samples together so the wobbly outlines stay continuous.
     for (let y = 1; y < h - 1; y++)
       for (let x = 1; x < w - 1; x++) {
         const p = y * w + x;
@@ -283,7 +303,7 @@ export function renderStyle(
         const wobble = (2 + 2 * d) * scale;
         const X = clamp(
           x +
-            Math.round(wobble * Math.sin(y / (12 * scale)) + noise(x, y) * 1.8),
+            Math.round(wobble * Math.sin(y / (12 * scale))),
           w - 1,
         );
         const Y = clamp(

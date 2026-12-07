@@ -67,7 +67,7 @@ The workflow installs the locked dependencies, prepares the model, type-checks t
 | Pencil Sketch | Luminance, separable Gaussian blur, color dodge, diagonal graphite hatching and edge emphasis. All marks derive from the original pixel grid. |
 | Manga Artist | Cel-shaded color with indigo shadows and amber highlights, adaptive ink outlines, staggered halftone dots and radial speed lines. |
 | Oil Pastel | Four-quadrant Kuwahara smoothing, increased chroma, directional stroke texture and seeded grain. |
-| Kid Crayon | Eight-color wax palette, paper flecks and wobbly, jittered contours that run beyond the color shapes. |
+| Kid Crayon | Smooth eight-color wax fills on light paper with gently wobbly contours that run beyond the color shapes. |
 | Fine Ink | Tone-dependent directional cross-hatching with Sobel outlines on warm paper. |
 | Watercolor | Edge-preserving pigment smoothing, translucent washes, paper tooth and edge darkening. |
 
