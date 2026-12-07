@@ -1,0 +1,113 @@
+# Inkroom · Image Style Studio
+
+A browser-based photo studio built with React, Vite, TypeScript and Tailwind CSS. Drop in a photograph, choose one of six media, drag the comparison handle, and download the finished PNG. The included Alpine landscape lets you try the controls immediately.
+
+## Run the prebuilt studio
+
+Extract **inkroom-static.zip**, open a terminal in the folder containing its `index.html`, and serve the files on loopback. With Python installed:
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Open **http://127.0.0.1:8000/**. This serves the bundled assets even while disconnected from the internet. Photos, masks, rendering and PNG encoding stay in the browser. Use localhost or HTTPS so browser module workers and WebAssembly load correctly.
+
+## Run from source
+
+Use Node.js 22 or newer and npm. From the extracted source folder:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. The first setup needs internet access to install packages and fetch the pinned model and WASM files. The preparation script verifies SHA-256 checksums and reuses valid cached files. No account, API key, image upload service or runtime CDN is involved.
+
+```sh
+npm run check
+npm run build
+npm run preview
+```
+
+The production build writes all static assets to `dist/`. Vite uses a relative base, so the same build works at a domain root or a repository subpath.
+
+## Publish to GitHub Pages
+
+With Git and GitHub CLI installed, run these commands **from the source directory containing package.json**. They create a new public repository named `inkroom-studio` under your GitHub account. The hosting account is only for publishing.
+
+```sh
+gh auth login
+git init -b main
+git add .
+git commit -m "Add local image style studio"
+gh repo create inkroom-studio --public --source=. --remote=origin --push
+```
+
+In the new repository, open **Settings → Pages → Build and deployment → Source**, and choose **GitHub Actions**. Then trigger the included workflow:
+
+```sh
+gh workflow run pages.yml --ref main
+gh run list --workflow pages.yml
+```
+
+The workflow installs the locked dependencies, prepares the model, type-checks the app, builds the static site and deploys it. Its `github-pages` environment shows the published URL. Later pushes to `main` deploy automatically. [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub CLI repository creation](https://cli.github.com/manual/gh_repo_create)
+
+## Studio controls
+
+- **Upload or drop** a JPG, PNG, WebP, AVIF or BMP that your browser can decode. The landscape sample starts with its background intact.
+- **Background removal** defaults to **Auto** for uploaded photos. The app samples brightness and local color changes across all four borders at three depths. Higher sensitivity triggers isolation more readily. **Keep** preserves the scene. **Remove** forces subject isolation.
+- **Local isolation** uses IMG.LY's quantized IS-Net via ONNX Runtime Web on the CPU. The model builds an alpha mask at its inference resolution and resamples it to the original grid. The studio combines it with input transparency and composites onto paper before styling. Manga adds speed lines outside the isolated subject.
+- **Line detail and contrast** update the full-size render. The comparison slider also supports keyboard arrow keys. The expand button opens a larger view. Escape closes it.
+- **Download full-res PNG** becomes available when the current settings finish rendering. Changing a style cancels stale filter work. The input is held in memory for repeated edits.
+
+## Presets
+
+| Preset | Rendering method |
+| --- | --- |
+| Pencil Sketch | Luminance, separable Gaussian blur, color dodge, diagonal graphite hatching and edge emphasis. All marks derive from the original pixel grid. |
+| Manga Artist | Local adaptive threshold, Sobel outlines, staggered halftone dots and radial speed lines. |
+| Oil Pastel | Four-quadrant Kuwahara smoothing, increased chroma, directional stroke texture and seeded grain. |
+| Kid Crayon | Eight-color wax palette, paper flecks and wobbly, jittered contours that run beyond the color shapes. |
+| Fine Ink | Tone-dependent directional cross-hatching with Sobel outlines on warm paper. |
+| Watercolor | Edge-preserving pigment smoothing, translucent washes, paper tooth and edge darkening. |
+
+## Resolution and performance
+
+A detached HTML canvas decodes the image at its exact `naturalWidth × naturalHeight`. A dedicated worker processes the full pixel array. A second detached canvas encodes the full-size PNG. CSS scales only the on-screen comparison. The pencil filter uses the original coordinates throughout, preserving facial geometry. Style strength and the learned mask can change visible fine detail, including hair or low-contrast edges.
+
+Use a modern browser with WebAssembly SIMD. The first isolation loads about 54 MiB of same-origin model/runtime chunks. Large images require several full-size pixel buffers and can exceed a browser's canvas or memory limits. The studio reports allocation and encoding failures and lets you choose another file. It never intentionally downsamples an image to finish an export.
+
+## Source layout
+
+```text
+.github/workflows/pages.yml   GitHub Pages build and deployment
+src/
+  App.tsx                    Studio controls, file loading, render lifecycle and PNG export
+  main.tsx                   React entry
+  styles.ts                  Preset catalog and types
+  filters.ts                 Full-resolution pixel algorithms
+  isolate.ts                 Border analysis and local segmentation
+  render.worker.ts           Worker entry for pixel processing
+  studio.css                 Tailwind and responsive studio styles
+scripts/prepare-model.mjs     Version-pinned, hash-checked model provisioning
+public/
+  sample.jpg                 Bundled Alpine photograph
+  presets/                   Six thumbnails derived from the actual filters
+  SAMPLE.txt                 Sample photo credits and license
+  notices/                   Third-party license notices
+  model/                     Generated and gitignored model/runtime chunks
+index.html
+vite.config.ts
+tailwind.config.cjs
+postcss.config.cjs
+tsconfig.json
+package.json
+package-lock.json
+.gitignore
+LICENSE.md
+README.md
+```
+
+## Licensing
+
+Studio source is provided under AGPL-3.0-only. The bundled photo and its six stylized thumbnails are credited separately in [SAMPLE.txt](public/SAMPLE.txt). The model and background-removal integration are distributed by IMG.LY. Dependency notices are included in `public/notices/`. Keep the corresponding source available alongside a publicly distributed build. [IMG.LY background removal](https://github.com/imgly/background-removal-js)

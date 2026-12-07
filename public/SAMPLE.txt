@@ -1,0 +1,11 @@
+Sample photograph
+
+Eiger, Mönch and Jungfrau at sunset
+Photographer: Abexus (2020)
+Source: https://commons.wikimedia.org/wiki/File:Eiger,_M%C3%B6nch_and_Jungfrau_at_sunset.jpg
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The bundled sample is a cropped, resized (1800 × 900), JPEG-recompressed copy.
+Shared adaptations of this sample, including stylized exports, are subject to CC BY-SA 4.0.
+
