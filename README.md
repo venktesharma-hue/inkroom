@@ -65,7 +65,7 @@ The workflow installs the locked dependencies, prepares the model, type-checks t
 | Preset | Rendering method |
 | --- | --- |
 | Pencil Sketch | Luminance, separable Gaussian blur, color dodge, diagonal graphite hatching and edge emphasis. All marks derive from the original pixel grid. |
-| Manga Artist | Local adaptive threshold, Sobel outlines, staggered halftone dots and radial speed lines. |
+| Manga Artist | Cel-shaded color with indigo shadows and amber highlights, adaptive ink outlines, staggered halftone dots and radial speed lines. |
 | Oil Pastel | Four-quadrant Kuwahara smoothing, increased chroma, directional stroke texture and seeded grain. |
 | Kid Crayon | Eight-color wax palette, paper flecks and wobbly, jittered contours that run beyond the color shapes. |
 | Fine Ink | Tone-dependent directional cross-hatching with Sobel outlines on warm paper. |

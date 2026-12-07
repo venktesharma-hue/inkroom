@@ -1,6 +1,6 @@
 export const presets = [
   { id: "pencil", name: "Pencil Sketch", family: "Graphite" },
-  { id: "manga", name: "Manga Artist", family: "Screentone" },
+  { id: "manga", name: "Manga Artist", family: "Color screentone" },
   { id: "pastel", name: "Oil Pastel", family: "Soft pigment" },
   { id: "crayon", name: "Kid Crayon", family: "Wax on paper" },
   { id: "ink", name: "Fine Ink", family: "Cross-hatching" },

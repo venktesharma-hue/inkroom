@@ -191,8 +191,20 @@ export function renderStyle(
             (y % period) - period / 2,
           ) < radius;
         const black =
-          tone < 42 || v < blurred![p] - (18 - 10 * d) || edge > 75 - 43 * d;
-        R = G = B = black ? 18 : tone < 211 && dot ? 43 : 250;
+          tone < 15 || v < blurred![p] - (18 - 10 * d) || edge > 75 - 43 * d;
+        if (black) {
+          R = 23; G = 20; B = 36;
+        } else {
+          // Cel shading keeps the photograph's hues on a stepped lightness scale.
+          // Indigo shadows and amber highlights also tint monochrome inputs.
+          const cel = Math.round(tone / 32) * 30 + 13;
+          const tint = Math.sin(Math.PI * tone / 255);
+          const warmth = (tone / 255 - 0.46) * tint * 72;
+          const screen = tone < 211 && dot ? 0.62 : 1;
+          R = (cel + 1.35 * (src[i] - v) + warmth) * screen;
+          G = (cel + 1.35 * (src[i + 1] - v) - 5 * tint) * screen;
+          B = (cel + 1.35 * (src[i + 2] - v) - warmth + 9 * tint) * screen;
+        }
         const dx = (x - w * 0.5) / w,
           dy = (y - h * 0.5) / h,
           dist = Math.hypot(dx, dy);
