@@ -19,7 +19,7 @@ export function StyleLibrary({
   style,
   select,
 }: {
-  style: Style;
+  style?: Style;
   select: (style: Style) => void;
 }) {
   const [query, setQuery] = useState("");

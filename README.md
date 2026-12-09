@@ -52,15 +52,22 @@ gh run list --workflow pages.yml
 
 The workflow installs the locked dependencies, prepares the model, type-checks the app, builds the static site and deploys it. Its `github-pages` environment shows the published URL. Later pushes to `main` deploy automatically. [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub CLI repository creation](https://cli.github.com/manual/gh_repo_create)
 
+## Photo editing
+
+Choose **Photo editor** to develop a photograph at its original dimensions. Light includes exposure in stops, tonal contrast, highlights, shadows and black point. Color includes warmth, green/magenta tint, vibrance and saturation. Detail includes clarity and edge-preserving noise reduction. A luminance histogram shows the adjusted photograph from shadows to highlights. Each group has its own reset. The left side of the comparison always shows the untouched source. Choose an art style to apply it over the same photo edits.
+
+The exposure and black-point transform in `src/exposure.ts` is adapted from [darktable 4.8.1](https://github.com/darktable-org/darktable/blob/release-4.8.1/src/iop/exposure.c) and runs on linearized sRGB. That helper carries the upstream GPL-3.0-or-later license. Attribution and license texts ship in `public/notices/`. The editor works with browser-decoded photographs and exports 8-bit PNG.
+
 ## Studio controls
 
 - **Search and favorites** let you find a preset by name or medium and star it for later. Stars are stored on this browser. You can also paste a copied image directly into the studio.
-- **Effect strength** blends the original photograph with the finished style. Drag it for a live preview. 0% exports the original pixels, 100% exports the full treatment, and intermediate settings mix the two, including their backgrounds.
+- **Effect strength** blends the adjusted photograph with the finished style. Drag it for a live preview. 0% exports the developed base photo, 100% exports the full treatment, and intermediate settings mix the two, including their backgrounds.
 - **Expanded preview** offers Fit and 100% views. At 100%, scroll to inspect the original pixel grid. During rendering, the last completed preview of the same photograph stays visible until the new version is ready.
 
 - **Upload or drop** a JPG, PNG, WebP, AVIF or BMP that your browser can decode. The landscape sample starts with its background intact.
 - **Background removal** defaults to **Auto** for uploaded photos. The app samples brightness and local color changes across all four borders at three depths. Higher sensitivity triggers isolation more readily. **Keep** preserves the scene. **Remove** forces subject isolation.
 - **Local isolation** uses IMG.LY's quantized IS-Net via ONNX Runtime Web on the CPU. The model builds an alpha mask at its inference resolution and resamples it to the original grid. The studio combines it with input transparency and composites onto paper before styling. Manga adds speed lines outside the isolated subject.
+- **Surface texture** defaults to zero even at full effect strength. Raise it on supported presets to restore paper grain, screentone, scanlines or hatching. **Noise reduction** in Photo adjustments targets noise already present in the input.
 - **Line detail and contrast** update the full-size render. The comparison slider also supports keyboard arrow keys. The expand button opens a larger view. Escape closes it.
 - **Download full-res PNG** becomes available when the current settings finish rendering. Changing a style cancels stale filter work. The input is held in memory for repeated edits.
 
@@ -90,6 +97,10 @@ Use a modern browser with WebAssembly SIMD. The first isolation loads about 54 M
 src/
   App.tsx                    Studio controls, file loading, render lifecycle and PNG export
   main.tsx                   React entry
+  PhotoPanel.tsx               Photo controls and luminance histogram
+  photo.ts                    Light, color and detail processing
+  exposure.ts                 Exposure scale adapted from darktable
+  StyleLibrary.tsx             Preset search, favorites and selection
   styles.ts                  Preset catalog and types
   filters.ts                 Full-resolution pixel algorithms
   gallery.ts                 Fifteen additional procedural styles

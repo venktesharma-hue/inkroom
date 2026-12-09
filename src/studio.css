@@ -209,7 +209,7 @@ h2 svg {
   object-fit: contain;
   display: block;
 }
-.comparison img:nth-child(2) {
+.comparison img.previewLayer {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -690,4 +690,58 @@ dialog .comparison {
   footer {
     align-items: flex-start;
   }
+}
+
+.editMode {
+  margin: 1rem 1.1rem 0;
+}
+.photoDrawer {
+  margin: 0 1.15rem 1rem;
+  border-top: 1px solid var(--border);
+}
+.photoDrawer summary {
+  cursor: pointer;
+  padding: 0.65rem 0;
+  color: #dce6d2;
+  font-size: 0.9rem;
+}
+.photoControls {
+  padding: 1rem 1.1rem;
+  display: grid;
+  gap: 1.1rem;
+}
+.photoDrawer .photoControls {
+  padding: 0.4rem 0;
+}
+.photoNav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.photoNav .seg {
+  flex: 1;
+}
+.photoNav button:disabled {
+  cursor: default;
+}
+footer {
+  flex-wrap: wrap;
+}
+
+.photoHistogram {
+  margin: 0;
+  padding: 9px 11px 5px;
+  background: #191c18;
+  border: 1px solid #373b33;
+  border-radius: 8px;
+}
+.photoHistogram figcaption {
+  font-size: 0.72rem;
+  color: #bac0b5;
+}
+.photoHistogram svg {
+  display: block;
+  width: 100%;
+  height: 40px;
+  color: #98ac89;
 }

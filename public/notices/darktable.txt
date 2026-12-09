@@ -1,0 +1,14 @@
+Inkroom exposure scale and black point
+
+Portions adapted from src/iop/exposure.c in darktable 4.8.1.
+Copyright (C) 2009-2023 darktable developers.
+Licensed under the GNU General Public License, version 3 or later.
+
+Inkroom implements the manual black/white-point scale in TypeScript and
+applies it to decoded sRGB pixels in linear light. The remaining photo
+controls are implemented by Inkroom.
+
+Upstream source:
+https://github.com/darktable-org/darktable/blob/release-4.8.1/src/iop/exposure.c
+Modified source: https://github.com/venktesharma-hue/inkroom/tree/main/src
+License: darktable-GPL-3.0.txt in this directory.

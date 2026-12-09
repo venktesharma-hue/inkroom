@@ -22,4 +22,9 @@ export const presets = [
   { id: "light", name: "Long-Exposure Light Painting", family: "Light trails" },
 ] as const;
 export type Style = (typeof presets)[number]["id"];
-export type Controls = { style: Style; detail: number; contrast: number };
+export type Controls = {
+  style: Style;
+  detail: number;
+  contrast: number;
+  texture?: number;
+};

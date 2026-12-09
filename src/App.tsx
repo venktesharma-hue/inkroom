@@ -13,6 +13,8 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { defaultPhotoSettings } from "./photo";
+import { PhotoPanel } from "./PhotoPanel";
 import { StyleLibrary } from "./StyleLibrary";
 import { presets, type Style } from "./styles";
 import { shouldIsolate, isolateSubject } from "./isolate";
@@ -61,9 +63,41 @@ function surface(w: number, h: number) {
     throw Error("This browser could not allocate a full-resolution canvas.");
   return { canvas, ctx };
 }
+async function encodePixels(
+  pixels: Uint8ClampedArray<ArrayBuffer>,
+  width: number,
+  height: number,
+) {
+  const { canvas, ctx } = surface(width, height);
+  ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
+  return new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(Error("PNG encoding failed."))),
+      "image/png",
+    ),
+  );
+}
+const texturedStyles: Style[] = [
+  "pencil",
+  "crayon",
+  "manga",
+  "pastel",
+  "ink",
+  "water",
+  "riso",
+  "paper",
+  "stars",
+  "wood",
+  "vhs",
+  "cyan",
+  "retro",
+];
 export default function App() {
   const [source, setSource] = useState<Source>(),
     [style, setStyle] = useState<Style>("pencil");
+  const [photo, setPhoto] = useState(defaultPhotoSettings);
+  const [photoOnly, setPhotoOnly] = useState(false);
+  const [texture, setTexture] = useState(0);
   const [detail, setDetail] = useState(65),
     [contrast, setContrast] = useState(45),
     [strength, setStrength] = useState(100),
@@ -74,7 +108,10 @@ export default function App() {
   const [result, setResult] = useState<{
     url: string;
     blob: Blob;
+    histogram: number[];
     styleName: string;
+    photoOnly: boolean;
+    base?: { blob: Blob; url: string };
     key: string;
     source: Source;
   }>();
@@ -88,7 +125,16 @@ export default function App() {
     loadTicket = useRef(0),
     expandButton = useRef<HTMLButtonElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
-  const key = [style, detail, contrast, mode, sensitivity].join("-"),
+  const key = JSON.stringify([
+      style,
+      detail,
+      contrast,
+      mode,
+      sensitivity,
+      texture,
+      photoOnly,
+      photo,
+    ]),
     ready =
       result?.source === source &&
       result?.key === key &&
@@ -172,6 +218,7 @@ export default function App() {
   useEffect(
     () => () => {
       if (result) URL.revokeObjectURL(result.url);
+      if (result?.base) URL.revokeObjectURL(result.base.url);
     },
     [result],
   );
@@ -192,8 +239,9 @@ export default function App() {
     async function render() {
       try {
         const remove =
-          mode === "Remove" ||
-          (mode === "Auto" && shouldIsolate(pixels, sensitivity));
+          !photoOnly &&
+          (mode === "Remove" ||
+            (mode === "Auto" && shouldIsolate(pixels, sensitivity)));
         let mask: Uint8ClampedArray | undefined;
         if (remove) {
           setStatus("Isolating subject…");
@@ -214,7 +262,7 @@ export default function App() {
           fail(
             e.message || "The image worker stopped. Try freeing some memory.",
           );
-        worker.onmessage = ({ data }) => {
+        worker.onmessage = async ({ data }) => {
           worker?.terminate();
           if (!active) return;
           if (data.error) {
@@ -222,27 +270,26 @@ export default function App() {
             return;
           }
           try {
-            const { canvas, ctx } = surface(pixels.width, pixels.height);
-            ctx.putImageData(
-              new ImageData(data.pixels, pixels.width, pixels.height),
-              0,
-              0,
-            );
-            canvas.toBlob((blob) => {
-              if (!active) return;
-              if (!blob) {
-                fail("PNG encoding failed. Try freeing some memory.");
-                return;
-              }
-              setResult({
-                url: URL.createObjectURL(blob),
-                blob,
-                styleName: preset.name,
-                key,
-                source: source!,
-              });
-              setStatus(remove ? "Subject isolated" : "Ready");
-            }, "image/png");
+            const [blob, baseBlob] = await Promise.all([
+              encodePixels(data.pixels, pixels.width, pixels.height),
+              data.base
+                ? encodePixels(data.base, pixels.width, pixels.height)
+                : undefined,
+            ]);
+            if (!active) return;
+            setResult({
+              url: URL.createObjectURL(blob),
+              blob,
+              key,
+              photoOnly,
+              histogram: data.histogram,
+              base: baseBlob
+                ? { blob: baseBlob, url: URL.createObjectURL(baseBlob) }
+                : undefined,
+              styleName: photoOnly ? "Edited photo" : preset.name,
+              source: source!,
+            });
+            setStatus(remove ? "Subject isolated" : "Ready");
           } catch (e) {
             fail(e);
           }
@@ -251,7 +298,9 @@ export default function App() {
           pixels: pixels.data,
           width: pixels.width,
           height: pixels.height,
-          controls: { style, detail, contrast },
+          controls: { style, detail, contrast, texture },
+          photo,
+          photoOnly,
           mask,
         });
       } catch (e) {
@@ -264,7 +313,18 @@ export default function App() {
       clearTimeout(timer);
       worker?.terminate();
     };
-  }, [source, style, detail, contrast, mode, sensitivity, key]);
+  }, [
+    source,
+    style,
+    detail,
+    contrast,
+    mode,
+    sensitivity,
+    texture,
+    photo,
+    photoOnly,
+    key,
+  ]);
   useEffect(() => {
     if (large) dialog.current?.showModal();
   }, [large]);
@@ -274,12 +334,19 @@ export default function App() {
     let temporary: string | undefined;
     try {
       let url = result.url;
-      if (strength < 100) {
+      if (!result.photoOnly && strength < 100) {
         const { canvas, ctx } = surface(
           source.pixels.width,
           source.pixels.height,
         );
-        ctx.putImageData(source.pixels, 0, 0);
+        if (result.base) {
+          const developed = await createImageBitmap(result.base.blob);
+          try {
+            ctx.drawImage(developed, 0, 0);
+          } finally {
+            developed.close();
+          }
+        } else ctx.putImageData(source.pixels, 0, 0);
         if (strength > 0) {
           const layer = await createImageBitmap(result.blob);
           try {
@@ -302,8 +369,8 @@ export default function App() {
       a.download =
         source.name.replace(/\.[^.]+$/, "") +
         "-" +
-        style +
-        (strength === 100 ? "" : "-" + strength) +
+        (photoOnly ? "edited" : style) +
+        (photoOnly || strength === 100 ? "" : "-" + strength) +
         ".png";
       a.click();
     } catch {
@@ -329,20 +396,39 @@ export default function App() {
             : "2/1",
         }}
       >
-        {source && <img src={source.url} alt="Original photograph" />}
+        {source && (
+          <img
+            src={source.url}
+            alt="Original photograph"
+            style={
+              shown && (shown.photoOnly || shown.base)
+                ? { clipPath: `inset(0 ${100 - pos}% 0 0)` }
+                : undefined
+            }
+          />
+        )}
+        {shown?.base && (
+          <img
+            className="previewLayer"
+            src={shown.base.url}
+            alt="Adjusted photograph"
+            style={{ clipPath: `inset(0 0 0 ${pos}%)` }}
+          />
+        )}
         {shown && (
           <img
+            className="previewLayer"
             src={shown.url}
             alt={shown.styleName + " rendering"}
             style={{
-              opacity: strength / 100,
+              opacity: shown.photoOnly ? 1 : strength / 100,
               clipPath: `inset(0 0 0 ${pos}%)`,
             }}
           />
         )}
         <span className="photoLabel before">Original</span>
         <span className="photoLabel after">
-          {shown?.styleName ?? preset.name}
+          {shown?.styleName ?? (photoOnly ? "Edited photo" : preset.name)}
         </span>
         {shown && (
           <>
@@ -464,6 +550,8 @@ export default function App() {
                 title="Reset adjustments"
                 aria-label="Reset adjustments"
                 onClick={() => {
+                  setPhoto(defaultPhotoSettings);
+                  setTexture(0);
                   setStrength(100);
                   setDetail(65);
                   setContrast(45);
@@ -474,36 +562,79 @@ export default function App() {
                 <RotateCcw size={15} />
               </button>
             </div>
-            <div className="knobs">
-              <Slider
-                name="Effect strength"
-                value={strength}
-                set={setStrength}
-              />
-              <Slider name="Line detail" value={detail} set={setDetail} />
-              <Slider name="Contrast" value={contrast} set={setContrast} />
-              <div className="bgctrl">
-                <h3>Background removal</h3>
-                <div className="seg">
-                  {(["Keep", "Auto", "Remove"] as const).map((m) => (
-                    <button
-                      key={m}
-                      aria-pressed={mode === m}
-                      onClick={() => setMode(m)}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-                {mode === "Auto" && (
+            <div
+              className="editMode seg"
+              role="group"
+              aria-label="Editing mode"
+            >
+              <button
+                aria-pressed={!photoOnly}
+                onClick={() => setPhotoOnly(false)}
+              >
+                Art styles
+              </button>
+              <button
+                aria-pressed={photoOnly}
+                onClick={() => setPhotoOnly(true)}
+              >
+                Photo editor
+              </button>
+            </div>
+            {!photoOnly && (
+              <div className="knobs">
+                <Slider
+                  name="Effect strength"
+                  value={strength}
+                  set={setStrength}
+                />
+                <Slider name="Line detail" value={detail} set={setDetail} />
+                <Slider name="Contrast" value={contrast} set={setContrast} />
+                {texturedStyles.includes(style) && (
                   <Slider
-                    name="Sensitivity"
-                    value={sensitivity}
-                    set={setSensitivity}
+                    name="Surface texture"
+                    value={texture}
+                    set={setTexture}
                   />
                 )}
+                <div className="bgctrl">
+                  <h3>Background removal</h3>
+                  <div className="seg">
+                    {(["Keep", "Auto", "Remove"] as const).map((m) => (
+                      <button
+                        key={m}
+                        aria-pressed={mode === m}
+                        onClick={() => setMode(m)}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  {mode === "Auto" && (
+                    <Slider
+                      name="Sensitivity"
+                      value={sensitivity}
+                      set={setSensitivity}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
+            )}
+            {photoOnly ? (
+              <PhotoPanel
+                histogram={shown?.histogram}
+                settings={photo}
+                onChange={setPhoto}
+              />
+            ) : (
+              <details className="photoDrawer">
+                <summary>Photo adjustments</summary>
+                <PhotoPanel
+                  histogram={shown?.histogram}
+                  settings={photo}
+                  onChange={setPhoto}
+                />
+              </details>
+            )}
             <div className="export">
               <button disabled={!ready || exporting} onClick={download}>
                 <Download size={17} />
@@ -511,7 +642,7 @@ export default function App() {
               </button>
               <span role="status">
                 {exporting
-                  ? "Preparing PNG�"
+                  ? "Preparing PNG..."
                   : uploading
                     ? "Opening image…"
                     : ready
@@ -521,11 +652,18 @@ export default function App() {
             </div>
           </aside>
         </div>
-        <StyleLibrary style={style} select={setStyle} />
+        <StyleLibrary
+          style={photoOnly ? undefined : style}
+          select={(s) => {
+            setStyle(s);
+            setPhotoOnly(false);
+          }}
+        />
         <footer>
           <span>
             <Monitor size={14} /> Images stay on this device
           </span>
+          <a href="https://github.com/venktesharma-hue/inkroom">Source code</a>
           <a href={base + "SAMPLE.txt"}>Sample photo credits</a>
         </footer>
       </main>

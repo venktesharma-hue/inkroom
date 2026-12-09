@@ -1,3 +1,4 @@
+import { reduceNoise } from "./photo";
 import type { Controls } from "./styles";
 import { renderGallery } from "./gallery";
 
@@ -42,13 +43,17 @@ function smoothPencilTones(gray: Uint8Array, w: number, h: number) {
   );
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const p = y * w + x, center = source[p];
-      let sum = 0, total = 0;
+      const p = y * w + x,
+        center = source[p];
+      let sum = 0,
+        total = 0;
       for (let dy = -1; dy <= 1; dy++) {
         const row = clamp(y + dy, h - 1) * w;
         for (let dx = -1; dx <= 1; dx++) {
           const value = source[row + clamp(x + dx, w - 1)];
-          const weight = (dy === 0 ? 2 : 1) * (dx === 0 ? 2 : 1) *
+          const weight =
+            (dy === 0 ? 2 : 1) *
+            (dx === 0 ? 2 : 1) *
             weights[Math.abs(value - center)];
           sum += value * weight;
           total += weight;
@@ -137,6 +142,10 @@ export function renderStyle(
   const count = w * h,
     gray = new Uint8Array(count),
     out = new Uint8ClampedArray(src.length);
+  const texture = Math.max(0, Math.min(1, (controls.texture ?? 0) / 100));
+  if (style === "crayon" || style === "pencil") {
+    src = reduceNoise(src, w, h, 78 * (1 - texture));
+  }
   // Composite before shading. Keep the original mask for speed lines.
   for (let p = 0; p < count; p++) {
     const i = p * 4,
@@ -189,15 +198,17 @@ export function renderStyle(
         2 * gray[u + x] -
         gray[u + r];
       const edge = Math.min(255, Math.hypot(gx, gy) / 3),
-        grain = style === "pencil" || style === "crayon" ? 0 : noise(x, y),
+        grain = texture > 0 && style !== "pencil" ? noise(x, y) : 0,
         tone = gain(v);
       let R = 255,
         G = 255,
         B = 255;
       if (style === "pencil") {
         // Blur(255-gray) = 255-blur(gray). Dodge denominator is blur(gray).
+        const local = blurred![p];
+        const tolerance = (1 - texture) * (1.5 + (255 - v) / 90);
         const dodge =
-          v === 0 ? 0 : clamp((255 * v) / Math.max(0.01, blurred![p]));
+          v === 0 ? 0 : clamp((255 * (v + tolerance)) / Math.max(0.01, local));
         const hatch =
           (x + 2 * y) % period === 0 ? (1 - tone / 255) * 21 * d : 0;
         R =
@@ -207,7 +218,7 @@ export function renderStyle(
               255 -
                 (255 - dodge) * strength * (1.5 + 2 * d) -
                 (255 - tone) * 0.16 -
-                hatch -
+                hatch * texture -
                 edge * d * 0.3,
             );
       } else if (style === "manga") {
@@ -221,14 +232,16 @@ export function renderStyle(
         const black =
           tone < 15 || v < blurred![p] - (18 - 10 * d) || edge > 75 - 43 * d;
         if (black) {
-          R = 23; G = 20; B = 36;
+          R = 23;
+          G = 20;
+          B = 36;
         } else {
           // Cel shading keeps the photograph's hues on a stepped lightness scale.
           // Indigo shadows and amber highlights also tint monochrome inputs.
           const cel = Math.round(tone / 32) * 30 + 13;
-          const tint = Math.sin(Math.PI * tone / 255);
+          const tint = Math.sin((Math.PI * tone) / 255);
           const warmth = (tone / 255 - 0.46) * tint * 72;
-          const screen = tone < 211 && dot ? 0.62 : 1;
+          const screen = tone < 211 && dot ? 1 - 0.38 * texture : 1;
           R = (cel + 1.35 * (src[i] - v) + warmth) * screen;
           G = (cel + 1.35 * (src[i + 1] - v) - 5 * tint) * screen;
           B = (cel + 1.35 * (src[i + 2] - v) - warmth + 9 * tint) * screen;
@@ -251,7 +264,7 @@ export function renderStyle(
           (level > 0.38 && (x - y) % period === 0) ||
           (level > 0.67 && (x + 2 * y) % period === 0);
         const ink = edge > 65 - 45 * d || (level > 0.12 && line);
-        R = ink ? 31 : 249 - grain * 5;
+        R = ink ? 31 : 249 - grain * 5 * texture;
         G = ink ? 33 : R - 1;
         B = ink ? 36 : R - 7;
       } else if (style === "crayon") {
@@ -267,17 +280,18 @@ export function renderStyle(
             nearest = color;
           }
         }
-        const waxAmount = tone > 244 ? 0 : 0.84;
+        const waxAmount = tone > 244 ? 0 : 0.84 - texture * grain * 0.17;
         [R, G, B] = nearest.map((c) => 251 + (c - 251) * waxAmount);
       } else {
         const L = luma(smooth[i], smooth[i + 1], smooth[i + 2]);
-        const grainValue = (grain - 0.5) * (style === "pastel" ? 23 : 8);
+        const grainValue =
+          texture * (grain - 0.5) * (style === "pastel" ? 23 : 8);
         const pigment = (c: number) => {
           const base = gain(
             L + (smooth[i + c] - L) * (style === "pastel" ? 1.35 : 1.12),
           );
           return style === "pastel"
-            ? base + grainValue + 4 * Math.sin((x + 2 * y) / scale)
+            ? base + grainValue + texture * 4 * Math.sin((x + 2 * y) / scale)
             : 255 - (255 - base) * 0.72 - edge * d * 0.22 + grainValue;
         };
         R = pigment(0);
@@ -302,8 +316,7 @@ export function renderStyle(
           continue;
         const wobble = (2 + 2 * d) * scale;
         const X = clamp(
-          x +
-            Math.round(wobble * Math.sin(y / (12 * scale))),
+          x + Math.round(wobble * Math.sin(y / (12 * scale))),
           w - 1,
         );
         const Y = clamp(

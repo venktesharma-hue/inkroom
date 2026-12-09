@@ -49,6 +49,7 @@ export function renderGallery(
   controls: Controls,
 ) {
   const style = controls.style;
+  const texture = unit((controls.texture ?? 0) / 100);
   if (["pencil", "manga", "pastel", "crayon", "ink", "water"].includes(style))
     return;
   const scale = Math.max(0.65, Math.min(w, h) / 380);
@@ -172,7 +173,8 @@ export function renderGallery(
           for (let c = 0; c < 3; c++) rgb[c] += src[i + c];
           count++;
         }
-      const bias = (((k % cols) + Math.floor(k / cols)) % 2 ? 1 : -1) * 5;
+      const bias =
+        (((k % cols) + Math.floor(k / cols)) % 2 ? 1 : -1) * 5 * texture;
       for (let c = 0; c < 3; c++)
         rgb[c] = 255 * lookup[Math.round(rgb[c] / count)] + bias;
       let best = arcade[0],
@@ -219,16 +221,28 @@ export function renderGallery(
                   ((-x * Math.sin(angle) + y * Math.cos(angle)) * 1.6) / size,
                 ));
           const px = at(x - 3 * size, y + 2 * size) * 4;
-          const a = unit(
-            ((1 - T(at(x + 2 * size, y))) * 0.9 - dot(0.48)) * 6 + 0.47,
+          const a = mix(
+            unit((1 - T(at(x + 2 * size, y))) * 0.9),
+            unit(((1 - T(at(x + 2 * size, y))) * 0.9 - dot(0.48)) * 6 + 0.47),
+            texture,
           );
-          const b = unit(
-            (((src[px] - src[px + 2]) / 255) * 2.1 + 0.22 * T(p) - dot(-0.42)) *
-              6 +
-              0.47,
+          const b = mix(
+            unit(((src[px] - src[px + 2]) / 255) * 2.1 + 0.22 * T(p)),
+            unit(
+              (((src[px] - src[px + 2]) / 255) * 2.1 +
+                0.22 * T(p) -
+                dot(-0.42)) *
+                6 +
+                0.47,
+            ),
+            texture,
           );
-          const c = unit(((0.53 - T(p)) * 1.65 - dot(1)) * 6 + 0.47);
-          const grain = (random(x, y) - 0.5) * 6;
+          const c = mix(
+            unit((0.53 - T(p)) * 1.65),
+            unit(((0.53 - T(p)) * 1.65 - dot(1)) * 6 + 0.47),
+            texture,
+          );
+          const grain = (random(x, y) - 0.5) * texture * 6;
           return [
             255 * (1 - 0.78 * a) * (1 - 0.8 * c) + grain,
             237 * (1 - 0.33 * a) * (1 - 0.64 * b) * (1 - 0.77 * c) + grain,
@@ -238,19 +252,21 @@ export function renderGallery(
       case "paper":
         return (x, y, p) => {
           const band = (v: number) => Math.round(unit(v) * 7);
-          const z = band(lookup[smooth[p]] + (random(x, y) - 0.5) * 0.012);
+          const z = band(
+            lookup[smooth[p]] + (random(x, y) - 0.5) * texture * 0.012,
+          );
           const behind = band(S(x - 3 * size, y - 4 * size)) < z;
           const rim = band(S(x - size, y - size)) > z;
           return paper(z / 7).map(
             (v) =>
               v * (behind ? 0.76 : 1) +
               (rim ? 13 : 0) +
-              (random(x, y) - 0.5) * 5,
+              (random(x, y) - 0.5) * texture * 5,
           );
         };
       case "stars":
         return (x, y, p) =>
-          random(x, y) > 1 - 0.003 / (size * size)
+          random(x, y) > 1 - (texture * 0.003) / (size * size)
             ? [135, 151, 178]
             : night(T(p));
       case "wood":
@@ -266,7 +282,8 @@ export function renderGallery(
             t < 0.6;
           return col.map(
             (v, c) =>
-              mix(v, [230, 203, 157][c], cut ? 0.48 : 0) - edges[p] * 0.09,
+              mix(v, [230, 203, 157][c], cut ? 0.48 * texture : 0) -
+              edges[p] * 0.09,
           );
         };
       case "thermal":
@@ -307,8 +324,8 @@ export function renderGallery(
             y / h > 0.89 && y / h < 0.92
               ? (6 + 5 * Math.sin(y / size)) * size
               : 0;
-          const scan = Math.floor(y / size) % 3 === 0 ? 0.81 : 1,
-            grain = (random(x, y) - 0.5) * 9;
+          const scan = Math.floor(y / size) % 3 === 0 ? 1 - 0.19 * texture : 1,
+            grain = (random(x, y) - 0.5) * texture * 9;
           return [2, 0, -3].map((off, c) => {
             const sx = x + shift + off * size;
             const value =
@@ -359,7 +376,8 @@ export function renderGallery(
           );
           return blue(T(p) ** 0.84).map(
             (v, c) =>
-              mix([236, 229, 203][c], v, bleed) + (random(x, y) - 0.5) * 4,
+              mix([236, 229, 203][c], v, bleed) +
+              (random(x, y) - 0.5) * texture * 4,
           );
         };
       case "light":
