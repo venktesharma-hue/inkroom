@@ -54,6 +54,10 @@ The workflow installs the locked dependencies, prepares the model, type-checks t
 
 ## Studio controls
 
+- **Search and favorites** let you find a preset by name or medium and star it for later. Stars are stored on this browser. You can also paste a copied image directly into the studio.
+- **Effect strength** blends the original photograph with the finished style. Drag it for a live preview. 0% exports the original pixels, 100% exports the full treatment, and intermediate settings mix the two, including their backgrounds.
+- **Expanded preview** offers Fit and 100% views. At 100%, scroll to inspect the original pixel grid. During rendering, the last completed preview of the same photograph stays visible until the new version is ready.
+
 - **Upload or drop** a JPG, PNG, WebP, AVIF or BMP that your browser can decode. The landscape sample starts with its background intact.
 - **Background removal** defaults to **Auto** for uploaded photos. The app samples brightness and local color changes across all four borders at three depths. Higher sensitivity triggers isolation more readily. **Keep** preserves the scene. **Remove** forces subject isolation.
 - **Local isolation** uses IMG.LY's quantized IS-Net via ONNX Runtime Web on the CPU. The model builds an alpha mask at its inference resolution and resamples it to the original grid. The studio combines it with input transparency and composites onto paper before styling. Manga adds speed lines outside the isolated subject.

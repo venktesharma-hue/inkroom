@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Aperture,
-  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -15,6 +13,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { StyleLibrary } from "./StyleLibrary";
 import { presets, type Style } from "./styles";
 import { shouldIsolate, isolateSubject } from "./isolate";
 
@@ -42,6 +41,7 @@ function Slider({
         <output>{value}%</output>
       </span>
       <input
+        aria-label={name}
         type="range"
         min="0"
         max="100"
@@ -66,11 +66,15 @@ export default function App() {
     [style, setStyle] = useState<Style>("pencil");
   const [detail, setDetail] = useState(65),
     [contrast, setContrast] = useState(45),
+    [strength, setStrength] = useState(100),
+    [exporting, setExporting] = useState(false),
+    [actualSize, setActualSize] = useState(false),
     [mode, setMode] = useState<Mode>("Keep"),
     [sensitivity, setSensitivity] = useState(50);
   const [result, setResult] = useState<{
     url: string;
     blob: Blob;
+    styleName: string;
     key: string;
     source: Source;
   }>();
@@ -91,6 +95,7 @@ export default function App() {
       !uploading &&
       !!result;
   const preset = presets.find((p) => p.id === style)!;
+  const shown = result && result.source === source ? result : undefined;
   async function openImage(input?: File) {
     const ticket = ++loadTicket.current;
     if (
@@ -122,6 +127,7 @@ export default function App() {
       const { canvas, ctx } = surface(img.naturalWidth, img.naturalHeight);
       ctx.drawImage(img, 0, 0);
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      setResult(undefined);
       setSource({
         pixels,
         url,
@@ -142,7 +148,18 @@ export default function App() {
   }
   useEffect(() => {
     void openImage();
+    function paste(event: ClipboardEvent) {
+      const image = Array.from(event.clipboardData?.files ?? []).find((f) =>
+        f.type.startsWith("image/"),
+      );
+      if (image) {
+        event.preventDefault();
+        void openImage(image);
+      }
+    }
+    window.addEventListener("paste", paste);
     return () => {
+      window.removeEventListener("paste", paste);
       loadTicket.current++;
     };
   }, []);
@@ -163,7 +180,6 @@ export default function App() {
     let active = true,
       worker: Worker | undefined;
     const pixels = source.pixels;
-    setResult(undefined);
     setStatus("Rendering…");
     setError("");
     function fail(err: unknown) {
@@ -221,6 +237,7 @@ export default function App() {
               setResult({
                 url: URL.createObjectURL(blob),
                 blob,
+                styleName: preset.name,
                 key,
                 source: source!,
               });
@@ -251,34 +268,83 @@ export default function App() {
   useEffect(() => {
     if (large) dialog.current?.showModal();
   }, [large]);
-  function download() {
-    if (!ready || !source || !result) return;
-    const a = document.createElement("a");
-    a.href = result.url;
-    a.download = source.name.replace(/\.[^.]+$/, "") + "-" + style + ".png";
-    a.click();
+  async function download() {
+    if (!ready || !source || !result || exporting) return;
+    setExporting(true);
+    let temporary: string | undefined;
+    try {
+      let url = result.url;
+      if (strength < 100) {
+        const { canvas, ctx } = surface(
+          source.pixels.width,
+          source.pixels.height,
+        );
+        ctx.putImageData(source.pixels, 0, 0);
+        if (strength > 0) {
+          const layer = await createImageBitmap(result.blob);
+          try {
+            ctx.globalAlpha = strength / 100;
+            ctx.drawImage(layer, 0, 0);
+          } finally {
+            layer.close();
+          }
+        }
+        const blob = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(Error("PNG encoding failed."))),
+            "image/png",
+          ),
+        );
+        url = temporary = URL.createObjectURL(blob);
+      }
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        source.name.replace(/\.[^.]+$/, "") +
+        "-" +
+        style +
+        (strength === 100 ? "" : "-" + strength) +
+        ".png";
+      a.click();
+    } catch {
+      setError("Could not export this blend. Free some memory and try again.");
+    } finally {
+      if (temporary) {
+        const url = temporary;
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setExporting(false);
+    }
   }
-  function comparison() {
+  function comparison(zoomed = false) {
     return (
       <div
         className="comparison"
         style={{
+          ...(zoomed && source
+            ? { width: source.pixels.width, height: source.pixels.height }
+            : {}),
           aspectRatio: source
             ? source.pixels.width + "/" + source.pixels.height
             : "2/1",
         }}
       >
         {source && <img src={source.url} alt="Original photograph" />}
-        {ready && (
+        {shown && (
           <img
-            src={result!.url}
-            alt={preset.name + " rendering"}
-            style={{ clipPath: `inset(0 0 0 ${pos}%)` }}
+            src={shown.url}
+            alt={shown.styleName + " rendering"}
+            style={{
+              opacity: strength / 100,
+              clipPath: `inset(0 0 0 ${pos}%)`,
+            }}
           />
         )}
         <span className="photoLabel before">Original</span>
-        <span className="photoLabel after">{preset.name}</span>
-        {ready && (
+        <span className="photoLabel after">
+          {shown?.styleName ?? preset.name}
+        </span>
+        {shown && (
           <>
             <div className="divider" style={{ left: pos + "%" }}>
               <div>
@@ -337,7 +403,7 @@ export default function App() {
             <h1>
               Style studio<span>.</span>
             </h1>
-            <p>Drop a photograph onto the canvas to get started.</p>
+            <p>Drop or paste a photograph to get started.</p>
           </div>
           <button className="upload" onClick={() => file.current?.click()}>
             <ImagePlus size={17} />
@@ -398,6 +464,7 @@ export default function App() {
                 title="Reset adjustments"
                 aria-label="Reset adjustments"
                 onClick={() => {
+                  setStrength(100);
                   setDetail(65);
                   setContrast(45);
                   setSensitivity(50);
@@ -408,6 +475,11 @@ export default function App() {
               </button>
             </div>
             <div className="knobs">
+              <Slider
+                name="Effect strength"
+                value={strength}
+                set={setStrength}
+              />
               <Slider name="Line detail" value={detail} set={setDetail} />
               <Slider name="Contrast" value={contrast} set={setContrast} />
               <div className="bgctrl">
@@ -433,52 +505,23 @@ export default function App() {
               </div>
             </div>
             <div className="export">
-              <button disabled={!ready} onClick={download}>
+              <button disabled={!ready || exporting} onClick={download}>
                 <Download size={17} />
                 Download full-res PNG
               </button>
               <span role="status">
-                {uploading
-                  ? "Opening image…"
-                  : ready
-                    ? "Original resolution · Lossless PNG"
-                    : status}
+                {exporting
+                  ? "Preparing PNG�"
+                  : uploading
+                    ? "Opening image…"
+                    : ready
+                      ? "Original resolution · Lossless PNG"
+                      : status}
               </span>
             </div>
           </aside>
         </div>
-        <section className="library">
-          <div className="libhead">
-            <h2>
-              <Aperture size={20} />
-              Style library
-            </h2>
-            <span>{presets.length} presets</span>
-          </div>
-          <div className="cards">
-            {presets.map((p) => (
-              <button
-                key={p.id}
-                className={"card " + (style === p.id ? "selected" : "")}
-                aria-pressed={style === p.id}
-                onClick={() => setStyle(p.id)}
-              >
-                <div className="thumb">
-                  <img src={base + "presets/" + p.id + ".jpg"} alt="" />
-                  {style === p.id && (
-                    <span>
-                      <Check size={13} strokeWidth={3} />
-                    </span>
-                  )}
-                </div>
-                <div className="cardtxt">
-                  <small>{p.family}</small>
-                  <strong>{p.name}</strong>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
+        <StyleLibrary style={style} select={setStyle} />
         <footer>
           <span>
             <Monitor size={14} /> Images stay on this device
@@ -488,14 +531,30 @@ export default function App() {
       </main>
       {large && (
         <dialog
+          aria-label="Expanded canvas preview"
           ref={dialog}
           onClose={() => {
             setLarge(false);
+            setActualSize(false);
             expandButton.current?.focus();
           }}
         >
           <div className="panelHead">
             <h2>Canvas preview</h2>
+            <div className="seg zoomOptions" aria-label="Preview zoom">
+              <button
+                aria-pressed={!actualSize}
+                onClick={() => setActualSize(false)}
+              >
+                Fit
+              </button>
+              <button
+                aria-pressed={actualSize}
+                onClick={() => setActualSize(true)}
+              >
+                100%
+              </button>
+            </div>
             <button
               autoFocus
               className="iconbtn"
@@ -505,7 +564,9 @@ export default function App() {
               <X />
             </button>
           </div>
-          <div className="mat">{comparison()}</div>
+          <div className={"mat " + (actualSize ? "actualSize" : "")}>
+            {comparison(actualSize)}
+          </div>
         </dialog>
       )}
     </div>
