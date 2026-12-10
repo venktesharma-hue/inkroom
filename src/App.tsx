@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Download,
   Expand,
+  Film,
   FileImage,
   ImagePlus,
   Layers3,
@@ -18,6 +19,8 @@ import { PhotoPanel } from "./PhotoPanel";
 import { StyleLibrary } from "./StyleLibrary";
 import { presets, type Style } from "./styles";
 import { shouldIsolate, isolateSubject } from "./isolate";
+
+const VideoStudio = lazy(() => import("./VideoStudio"));
 
 type Source = { pixels: ImageData; url: string; name: string; demo: boolean };
 type Mode = "Keep" | "Auto" | "Remove";
@@ -93,6 +96,22 @@ const texturedStyles: Style[] = [
   "retro",
 ];
 export default function App() {
+  const [inVideo, setInVideo] = useState(
+    () => window.location.hash === "#video",
+  );
+  const [visitedVideo, setVisitedVideo] = useState(inVideo);
+  const [visitedPhoto, setVisitedPhoto] = useState(!inVideo);
+  useEffect(() => {
+    function changeWorkspace() {
+      const video = window.location.hash === "#video";
+      setInVideo(video);
+      if (video) setVisitedVideo(true);
+      else setVisitedPhoto(true);
+      setDrag(false);
+    }
+    window.addEventListener("hashchange", changeWorkspace);
+    return () => window.removeEventListener("hashchange", changeWorkspace);
+  }, []);
   const [source, setSource] = useState<Source>(),
     [style, setStyle] = useState<Style>("pencil");
   const [photo, setPhoto] = useState(defaultPhotoSettings);
@@ -193,7 +212,14 @@ export default function App() {
     }
   }
   useEffect(() => {
+    if (!visitedPhoto) return;
     void openImage();
+    return () => {
+      loadTicket.current++;
+    };
+  }, [visitedPhoto]);
+  useEffect(() => {
+    if (inVideo) return;
     function paste(event: ClipboardEvent) {
       const image = Array.from(event.clipboardData?.files ?? []).find((f) =>
         f.type.startsWith("image/"),
@@ -204,11 +230,8 @@ export default function App() {
       }
     }
     window.addEventListener("paste", paste);
-    return () => {
-      window.removeEventListener("paste", paste);
-      loadTicket.current++;
-    };
-  }, []);
+    return () => window.removeEventListener("paste", paste);
+  }, [inVideo]);
   useEffect(
     () => () => {
       if (source && !source.demo) URL.revokeObjectURL(source.url);
@@ -456,10 +479,12 @@ export default function App() {
     <div
       className="app"
       onDragOver={(e) => {
+        if (inVideo) return;
         e.preventDefault();
         if (e.dataTransfer.types.includes("Files")) setDrag(true);
       }}
       onDrop={(e) => {
+        if (inVideo) return;
         e.preventDefault();
         setDrag(false);
         if (e.dataTransfer.files[0]) void openImage(e.dataTransfer.files[0]);
@@ -478,12 +503,22 @@ export default function App() {
             </span>
             Inkroom<span className="brandperiod">.</span>
           </div>
+          <nav className="studioNav" aria-label="Studio workspace">
+            <a href="#photo" aria-current={!inVideo ? "page" : undefined}>
+              <FileImage size={16} />
+              Photo studio
+            </a>
+            <a href="#video" aria-current={inVideo ? "page" : undefined}>
+              <Film size={16} />
+              Video editor
+            </a>
+          </nav>
           <div className="local">
             <i /> Local processing
           </div>
         </div>
       </header>
-      <main className="shell">
+      <main className="shell" hidden={inVideo}>
         <div className="intro">
           <div>
             <h1>
@@ -587,7 +622,11 @@ export default function App() {
                   value={strength}
                   set={setStrength}
                 />
-                <Slider name="Line detail" value={detail} set={setDetail} />
+                <Slider
+                  name={style === "glass" ? "Pane detail" : "Line detail"}
+                  value={detail}
+                  set={setDetail}
+                />
                 <Slider name="Contrast" value={contrast} set={setContrast} />
                 {texturedStyles.includes(style) && (
                   <Slider
@@ -667,6 +706,19 @@ export default function App() {
           <a href={base + "SAMPLE.txt"}>Sample photo credits</a>
         </footer>
       </main>
+      {visitedVideo && (
+        <Suspense
+          fallback={
+            inVideo ? (
+              <main className="shell loadingStudio" role="status">
+                Opening video editor…
+              </main>
+            ) : null
+          }
+        >
+          <VideoStudio active={inVideo} />
+        </Suspense>
+      )}
       {large && (
         <dialog
           aria-label="Expanded canvas preview"

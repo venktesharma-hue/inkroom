@@ -1,6 +1,6 @@
-# Inkroom · Image Style Studio
+# Inkroom · Photo and Video Studio
 
-A browser-based photo studio built with React, Vite, TypeScript and Tailwind CSS. Drop in a photograph, choose one of 21 styles, drag the comparison handle, and download the finished PNG. The included Alpine landscape lets you try the controls immediately.
+A browser-based photo and video studio built with React, Vite, TypeScript and Tailwind CSS. Drop in a photograph, choose one of 21 styles, drag the comparison handle, and download the finished PNG. Switch to **Video editor** to assemble a movie from local clips. The bundled Alpine photograph and two sample shots let you try both workspaces immediately.
 
 ## Run the prebuilt studio
 
@@ -58,6 +58,12 @@ Choose **Photo editor** to develop a photograph at its original dimensions. Ligh
 
 The exposure and black-point transform in `src/exposure.ts` is adapted from [darktable 4.8.1](https://github.com/darktable-org/darktable/blob/release-4.8.1/src/iop/exposure.c) and runs on linearized sRGB. That helper carries the upstream GPL-3.0-or-later license. Attribution and license texts ship in `public/notices/`. The editor works with browser-decoded photographs and exports 8-bit PNG.
 
+## Video editor
+
+Open **Video editor** and choose **Import clips**, drop browser-playable videos, or select **Try sample clips**. Select a timeline clip to trim its in/out points, change speed and volume, adjust brightness and saturation, or add a caption. Scrub the playhead to split a clip, drag the clip thumbnails or use the move buttons to change playback order, or undo a clip edit. The photo and video workspaces keep their edits when you switch tabs within Inkroom. Reloading the page clears the local editing session.
+
+Choose a landscape, portrait or square frame, or match the first clip. The editor fits each clip inside the chosen frame and keeps its proportions. Export uses the browser's supported video recorder and includes the clips’ sound. Keep the editor visible while recording. Export takes approximately the timeline duration. The browser selects WebM or MP4 according to its encoder support. Video and audio stay on the device.
+
 ## Studio controls
 
 - **Search and favorites** let you find a preset by name or medium and star it for later. Stars are stored on this browser. You can also paste a copied image directly into the studio.
@@ -68,6 +74,7 @@ The exposure and black-point transform in `src/exposure.ts` is adapted from [dar
 - **Background removal** defaults to **Auto** for uploaded photos. The app samples brightness and local color changes across all four borders at three depths. Higher sensitivity triggers isolation more readily. **Keep** preserves the scene. **Remove** forces subject isolation.
 - **Local isolation** uses IMG.LY's quantized IS-Net via ONNX Runtime Web on the CPU. The model builds an alpha mask at its inference resolution and resamples it to the original grid. The studio combines it with input transparency and composites onto paper before styling. Manga adds speed lines outside the isolated subject.
 - **Surface texture** defaults to zero even at full effect strength. Raise it on supported presets to restore paper grain, screentone, scanlines or hatching. **Noise reduction** in Photo adjustments targets noise already present in the input.
+- **Stained Glass** uses small, color-aware panes. Raise **Pane detail** to make them finer, or lower it for larger stained-glass pieces.
 - **Line detail and contrast** update the full-size render. The comparison slider also supports keyboard arrow keys. The expand button opens a larger view. Escape closes it.
 - **Download full-res PNG** becomes available when the current settings finish rendering. Changing a style cancels stale filter work. The input is held in memory for repeated edits.
 
@@ -97,6 +104,10 @@ Use a modern browser with WebAssembly SIMD. The first isolation loads about 54 M
 src/
   App.tsx                    Studio controls, file loading, render lifecycle and PNG export
   main.tsx                   React entry
+  VideoStudio.tsx              Clip timeline, preview and inspector
+  videoProject.ts              Clip timing and output dimensions
+  videoEngine.ts               Local media decoding, drawing and export
+  video.css                    Responsive video workspace styles
   PhotoPanel.tsx               Photo controls and luminance histogram
   photo.ts                    Light, color and detail processing
   exposure.ts                 Exposure scale adapted from darktable
@@ -110,6 +121,7 @@ src/
 scripts/prepare-model.mjs     Version-pinned, hash-checked model provisioning
 public/
   sample.jpg                 Bundled Alpine photograph
+  video/                     Sample clips derived from the Alpine photo
   presets/                   Preset thumbnails derived from the actual filters
   SAMPLE.txt                 Sample photo credits and license
   notices/                   Third-party license notices

@@ -105,7 +105,14 @@ export function renderGallery(
       edges[y * w + x] = 255 * unit(Math.hypot(dx, dy) * 2.5);
     }
   function cellShader(): Shader {
-    const pitch = Math.max(5, Math.round(21 * size)),
+    const glass = style === "glass";
+    const pitch = glass
+      ? Math.max(
+          3,
+          Math.round((Math.min(w, h) / 800) * (4 + 14 * (1 - detail) ** 1.3)),
+        )
+      : Math.max(5, Math.round(21 * size));
+    const leadWidth = Math.max(0.65, pitch * 0.12),
       cols = Math.ceil(w / pitch),
       rows = Math.ceil(h / pitch);
     const seeds = Array.from({ length: cols * rows }, (_, k) => {
@@ -116,12 +123,19 @@ export function renderGallery(
         h - 1,
         (cy + 0.18 + random(cy, cx + 90) * 0.64) * pitch,
       );
-      return { x, y, t: S(x, y), jitter: (random(cx + 77, cy) - 0.5) * 0.13 };
+      const p = at(x, y);
+      return {
+        x,
+        y,
+        p,
+        t: glass ? T(p) : S(x, y),
+        jitter: (random(cx + 77, cy) - 0.5) * 0.13,
+      };
     });
     return (x, y, p) => {
       const cx = Math.floor(x / pitch),
         cy = Math.floor(y / pitch),
-        t = lookup[smooth[p]];
+        t = glass ? T(p) : lookup[smooth[p]];
       let first = Infinity,
         second = Infinity,
         seed = seeds[cy * cols + cx];
@@ -131,25 +145,36 @@ export function renderGallery(
           i <= Math.min(cols - 1, cx + 2);
           i++
         ) {
-          const s = seeds[j * cols + i],
-            dist =
-              (x - s.x) ** 2 + (y - s.y) ** 2 + ((s.t - t) * pitch * 3.4) ** 2;
+          const s = seeds[j * cols + i];
+          let dist =
+            (x - s.x) ** 2 + (y - s.y) ** 2 + ((s.t - t) * pitch * 3.4) ** 2;
+          if (glass) {
+            // Keep boundaries between different hues even when they share a luminance.
+            const colorScale = pitch / 255;
+            const dr = (src[4 * p] - src[4 * s.p]) * colorScale;
+            const db = (src[4 * p + 2] - src[4 * s.p + 2]) * colorScale;
+            dist += dr * dr + db * db;
+          }
           if (dist < first) {
             second = first;
             first = dist;
             seed = s;
           } else if (dist < second) second = dist;
         }
-      const rim = (Math.sqrt(second) - Math.sqrt(first)) / size;
-      if (style === "glass") {
-        const col = panes(seed.t + seed.jitter),
-          lead = unit(rim / 1.7);
-        return col.map(
-          (v, c) =>
-            mix([28, 33, 46][c], v, lead) +
-            3 * Math.sin((x / 9 + y / 12) / size),
-        );
+      const boundary = Math.sqrt(second) - Math.sqrt(first);
+      if (glass) {
+        // Pigment follows local contrast so a feature narrower than one pane survives.
+        const deviation = Math.abs(t - seed.t);
+        const localWeight = 0.25 + 0.7 * unit(deviation * 5);
+        const col = panes(mix(seed.t, t, localWeight) + seed.jitter * 0.4);
+        const lead = unit(boundary / leadWidth);
+        return col.map((v, c) => {
+          const pigment = mix(src[4 * seed.p + c], src[4 * p + c], localWeight);
+          const fill = mix(v, pigment, 0.45) + (t - seed.t) * 44;
+          return mix(24 + 4 * c, fill, 0.22 + 0.78 * lead);
+        });
       }
+      const rim = boundary / size;
       const shade =
         (Math.min(1, rim / 5) - 0.5) * 18 +
         ((seed.y - y + seed.x - x) / pitch) * 12;

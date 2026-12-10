@@ -9,3 +9,5 @@ https://creativecommons.org/licenses/by-sa/4.0/
 The bundled sample is a cropped, resized (1800 × 900), JPEG-recompressed copy.
 Shared adaptations of this sample, including stylized exports, are subject to CC BY-SA 4.0.
 
+
+The Alpine wide and Alpine detail sample movies are silent 640 x 360 pan-and-zoom adaptations of the same photo. Both are distributed under CC BY-SA 4.0.

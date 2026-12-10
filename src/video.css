@@ -1,0 +1,333 @@
+.vsWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 26%);
+  gap: 16px;
+}
+.vsViewer,
+.vsInspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.vsSpec,
+.vsTime,
+.vsName,
+.vsStatus,
+.vsTrack small {
+  font:
+    0.79rem/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  color: var(--muted);
+}
+.vsStage {
+  min-height: 235px;
+  position: relative;
+  background: #10120f;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.vsStage canvas {
+  width: 100%;
+  height: clamp(235px, 42vh, 465px);
+  object-fit: contain;
+}
+.vsMedia {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+}
+.vsEmpty {
+  min-height: 300px;
+  background: #151912;
+}
+.vsEmpty::before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(13, 17, 12, 0.87), rgba(16, 19, 16, 0.66)),
+    url("/sample.jpg") center 54% / cover;
+}
+.vsStarter {
+  position: relative;
+  text-align: center;
+  padding: 30px 18px;
+}
+.vsStarter > svg {
+  margin: 0 auto 13px;
+  color: var(--lime);
+}
+.vsStarter h3 {
+  font-size: 1.65rem;
+  font-weight: 630;
+  letter-spacing: -0.04em;
+}
+.vsStarter p,
+.vsHint {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.vsStarter button,
+.vsAction,
+.vsTool,
+.vsPlay,
+.vsExport {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.vsStarter button,
+.vsAction,
+.vsTool {
+  border: 1px solid #49503f;
+  background: #282d25;
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+.vsStarter button {
+  margin-top: 18px;
+}
+.vsStarter button:hover,
+.vsAction:hover,
+.vsTool:hover {
+  background: #343b30;
+}
+.vsPlay,
+.vsExport {
+  background: var(--lime);
+  color: #18200f;
+  border-radius: 7px;
+  padding: 0.57rem 0.85rem;
+}
+.vsPlay {
+  height: 32px;
+  width: 38px;
+  padding: 0;
+}
+.vsTransport {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.vsTransport input {
+  flex: 1;
+  min-width: 25px;
+  accent-color: var(--lime);
+}
+.vsTime {
+  white-space: nowrap;
+}
+.vsInspector fieldset {
+  min-width: 0;
+  padding: 15px 18px;
+  display: grid;
+  gap: 0.85rem;
+}
+.vsInspector > .vsHint {
+  padding: 18px;
+}
+.vsName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #dfe6d3;
+  overflow-wrap: anywhere;
+}
+.vsTrim {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+.vsTrim label,
+.vsCaption {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.videoStudio select,
+.vsClipInput,
+.vsTrim input,
+.vsCaption input {
+  color: #e6ebdf;
+  background: #191c17;
+  border: 1px solid #41483b;
+  padding: 0.38rem 0.5rem;
+  border-radius: 5px;
+  min-width: 0;
+  width: 100%;
+}
+.vsLine,
+.vsOutput label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+  color: #d6decc;
+}
+.vsLine select,
+.vsOutput select {
+  width: auto;
+}
+.vsInspector input[type="range"],
+.vsTransport input[type="range"] {
+  accent-color: var(--lime);
+}
+.vsTimeline,
+.vsOutput {
+  margin-top: 16px;
+}
+.vsTimeline h2 small {
+  margin-left: 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+.vsTrack {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  overflow-x: auto;
+  background: #171a15;
+  margin: 14px 16px 0;
+  border: 1px dashed #424a3b;
+  padding: 7px;
+  border-radius: 7px;
+  min-height: 57px;
+}
+.vsTrack > .vsHint {
+  margin: auto;
+}
+.vsTrack button {
+  background: #2c3829;
+  border: 1px solid #536449;
+  color: #dfebd8;
+  border-radius: 4px;
+  border-left: 3px solid #7a9870;
+  min-width: 82px;
+  max-width: 320px;
+  text-align: left;
+  padding: 5px 8px;
+  overflow: hidden;
+}
+.vsTrack button[aria-pressed="true"] {
+  border-color: var(--lime);
+  background: #36472d;
+}
+.vsTrack button > span {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.vsTrack button svg {
+  flex: none;
+}
+.vsShot {
+  width: 55px;
+  height: 32px;
+  margin: 1px 8px 1px 0;
+  float: left;
+  border-radius: 2px;
+  object-fit: cover;
+}
+.vsTrack button[draggable="true"] {
+  cursor: grab;
+}
+.vsTrack button[draggable="true"]:active {
+  cursor: grabbing;
+}
+.vsTrack small {
+  color: #c6d2bd;
+}
+.vsTools,
+.vsOutput {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vsTool {
+  padding: 6px;
+}
+.vsEditTools {
+  flex-wrap: wrap;
+  padding: 10px 16px 14px;
+}
+.vsOutput {
+  padding: 12px 16px;
+  flex-wrap: wrap;
+}
+.vsStatus {
+  margin-left: auto;
+}
+.videoStudio button:disabled {
+  cursor: default;
+}
+@media (max-width: 800px) {
+  .vsWorkspace {
+    grid-template-columns: minmax(0, 1fr) 225px;
+    gap: 10px;
+  }
+  .vsInspector fieldset {
+    padding: 12px;
+  }
+}
+@media (max-width: 690px) {
+  .vsWorkspace {
+    grid-template-columns: 1fr;
+  }
+  .vsInspector fieldset {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .vsName,
+  .vsCaption,
+  .vsTrim {
+    grid-column: 1/-1;
+  }
+  .vsStage canvas {
+    height: clamp(210px, 38vh, 350px);
+  }
+  .vsStage {
+    min-height: 180px;
+  }
+  .vsEmpty {
+    min-height: 245px;
+  }
+  .vsOutput {
+    gap: 10px;
+  }
+  .vsStatus {
+    font-size: 0.7rem;
+  }
+  .vsTimeline .panelHead {
+    padding: 0.65rem;
+  }
+  .vsTransport {
+    padding: 10px;
+    gap: 6px;
+  }
+  .vsTrack {
+    margin: 10px 9px 0;
+  }
+  .vsTime {
+    font-size: 0.7rem;
+  }
+  .vsStage canvas {
+    max-width: 100%;
+  }
+}

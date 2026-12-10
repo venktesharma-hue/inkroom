@@ -61,6 +61,50 @@ footer {
 .headerinner {
   height: 68px;
 }
+.studioNav {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 3px;
+  background: #121510;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.studioNav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.72rem;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.studioNav a[aria-current],
+.studioNav a:focus-visible {
+  color: var(--lime);
+  background: #2b3326;
+}
+.loadingStudio {
+  padding: 2rem 0;
+}
+main[hidden] {
+  display: none;
+}
+@media (max-width: 590px) {
+  .headerinner .local {
+    display: none;
+  }
+  .studioNav a {
+    font-size: 0.78rem;
+    gap: 0.32rem;
+    padding: 0.35rem 0.49rem;
+  }
+}
+@media (max-width: 350px) {
+  .studioNav svg {
+    display: none;
+  }
+}
 .brand,
 .local,
 h2,
