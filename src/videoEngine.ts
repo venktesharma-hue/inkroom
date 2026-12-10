@@ -1,3 +1,7 @@
+import { drawTextLayers } from "./timedTitles";
+import { drawImageLayer } from "./ImageLayer";
+import { framePlacement, framingAt, drawClipFade } from "./clipFraming";
+import { scheduleSoundtrack, type Soundtrack } from "./soundtrack";
 import {
   clipDuration,
   outputSize,
@@ -118,24 +122,33 @@ export function drawVideoFrame(
   ctx.fillStyle = "#090b09";
   ctx.fillRect(0, 0, width, height);
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-  const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
-  const w = video.videoWidth * scale,
-    h = video.videoHeight * scale;
+  const rect = framePlacement(
+    width,
+    height,
+    video.videoWidth,
+    video.videoHeight,
+    framingAt(
+      clip.effects,
+      (video.currentTime - clip.start) / (clip.end - clip.start),
+    ),
+  );
   ctx.save();
   const filtered = clip.brightness !== 1 || clip.saturation !== 1;
   const canvasFilters = typeof ctx.filter === "string";
   if (filtered && canvasFilters)
     ctx.filter = `brightness(${clip.brightness}) saturate(${clip.saturation})`;
-  ctx.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
+  ctx.drawImage(video, rect.left, rect.top, rect.width, rect.height);
   ctx.restore();
   if (filtered && !canvasFilters) {
-    const left = Math.floor((width - w) / 2),
-      top = Math.floor((height - h) / 2);
+    const left = Math.max(0, Math.min(width - 1, Math.floor(rect.left)));
+    const top = Math.max(0, Math.min(height - 1, Math.floor(rect.top)));
+    const right = Math.min(width, Math.ceil(rect.left + rect.width));
+    const bottom = Math.min(height, Math.ceil(rect.top + rect.height));
     const frame = ctx.getImageData(
       left,
       top,
-      Math.max(1, Math.ceil(w)),
-      Math.max(1, Math.ceil(h)),
+      Math.max(1, right - left),
+      Math.max(1, bottom - top),
     );
     const pixels = frame.data;
     for (let p = 0; p < pixels.length; p += 4) {
@@ -147,6 +160,8 @@ export function drawVideoFrame(
     }
     ctx.putImageData(frame, left, top);
   }
+  drawClipFade(ctx, clip, video.currentTime);
+  drawImageLayer(ctx, clip.imageLayer);
   const caption = clip.caption.trim();
   if (caption) {
     const fontSize = Math.max(8, Math.round(Math.min(width, height) * 0.066));
@@ -169,6 +184,7 @@ export function drawVideoFrame(
     ctx.fillText(caption, width / 2, y, maxWidth);
     ctx.restore();
   }
+  drawTextLayers(ctx, clip.textLayers, video.currentTime);
 }
 export function videoExportFormat() {
   if (
@@ -255,6 +271,7 @@ export async function exportVideo(
   aspect: VideoAspect,
   signal: AbortSignal,
   onProgress: (fraction: number) => void,
+  music: Soundtrack | null = null,
 ) {
   const format = videoExportFormat();
   if (!format || !clips.length)
@@ -317,7 +334,19 @@ export async function exportVideo(
       drawVideoFrame(ctx, video, clip);
       if (recorder.state === "inactive") recorder.start(250);
       else recorder.resume();
+      let stopMusic: (() => void) | undefined;
       await playSegment(video, clip, controller.signal, () => {
+        if (!stopMusic) {
+          const local =
+            Math.max(0, video.currentTime - clip.start) / clip.speed;
+          stopMusic = scheduleSoundtrack(
+            audio,
+            dest,
+            music,
+            elapsed + local,
+            Math.max(0, clipDuration(clip) - local),
+          );
+        }
         drawVideoFrame(ctx, video, clip);
         onProgress(
           Math.min(
@@ -327,11 +356,13 @@ export async function exportVideo(
               total,
           ),
         );
-      }).catch((e) => {
-        if (recorderError)
-          throw Error("The browser encoder stopped during export.");
-        throw e;
-      });
+      })
+        .catch((e) => {
+          if (recorderError)
+            throw Error("The browser encoder stopped during export.");
+          throw e;
+        })
+        .finally(() => stopMusic?.());
       elapsed += clipDuration(clip);
       if (recorder.state === "recording") recorder.pause();
     }

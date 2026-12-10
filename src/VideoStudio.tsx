@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Clapperboard,
   Download,
+  CopyPlus,
   Film,
   FolderPlus,
   MonitorPlay,
@@ -33,6 +34,13 @@ import {
   readVideoAsset,
   videoExportFormat,
 } from "./videoEngine";
+import { framingAt } from "./clipFraming";
+import ClipEffects from "./ClipEffects";
+import MusicTrack from "./MusicTrack";
+import type { Soundtrack } from "./soundtrack";
+import { TextLayers } from "./TextLayers";
+import { clipTextLayers } from "./timedTitles";
+import { ImageLayerPanel } from "./ImageLayer";
 import "./video.css";
 
 const base = import.meta.env.BASE_URL;
@@ -111,6 +119,11 @@ function TrimPoint({
     </label>
   );
 }
+type ProjectSnapshot = {
+  clips: VideoClip[];
+  music: Soundtrack | null;
+  aspect: VideoAspect;
+};
 type Seek = { sourceTime: number; key: number };
 function Player({
   clip,
@@ -119,6 +132,7 @@ function Player({
   seek,
   active,
   onTime,
+  onPlaceImage,
   onEnd,
   onError,
 }: {
@@ -128,6 +142,7 @@ function Player({
   seek: Seek;
   active: boolean;
   onTime: (time: number) => void;
+  onPlaceImage?: (x: number, y: number) => void;
   onEnd: () => void;
   onError: (message: string) => void;
 }) {
@@ -212,6 +227,25 @@ function Player({
     1,
     960 / Math.max(aspectSize.width, aspectSize.height),
   );
+  const dragImage = useRef<{
+    dx: number;
+    dy: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  function coordinates(event: React.PointerEvent<HTMLCanvasElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    const scale = Math.min(
+      box.width / aspectSize.width,
+      box.height / aspectSize.height,
+    );
+    const w = aspectSize.width * scale,
+      h = aspectSize.height * scale;
+    return {
+      x: (event.clientX - box.left - (box.width - w) / 2) / w,
+      y: (event.clientY - box.top - (box.height - h) / 2) / h,
+    };
+  }
   return (
     <>
       <video
@@ -226,6 +260,54 @@ function Player({
       />
       <canvas
         ref={canvas}
+        style={
+          onPlaceImage ? { touchAction: "none", cursor: "move" } : undefined
+        }
+        onPointerDown={(e) => {
+          if (!onPlaceImage || !clip.imageLayer) return;
+          const point = coordinates(e),
+            layer = clip.imageLayer;
+          const scale = Math.min(
+            (aspectSize.width * layer.width) / layer.image.naturalWidth,
+            (aspectSize.height * layer.width) / layer.image.naturalHeight,
+          );
+          if (
+            Math.abs(point.x - layer.x) >
+              (scale * layer.image.naturalWidth) / aspectSize.width / 2 ||
+            Math.abs(point.y - layer.y) >
+              (scale * layer.image.naturalHeight) / aspectSize.height / 2
+          )
+            return;
+          dragImage.current = {
+            dx: point.x - layer.x,
+            dy: point.y - layer.y,
+            x: layer.x,
+            y: layer.y,
+          };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = dragImage.current;
+          if (!d || !clip.imageLayer) return;
+          const point = coordinates(e);
+          d.x = Math.max(0, Math.min(1, point.x - d.dx));
+          d.y = Math.max(0, Math.min(1, point.y - d.dy));
+          const ctx = canvas.current?.getContext("2d");
+          if (ctx && media.current)
+            drawVideoFrame(ctx, media.current, {
+              ...clip,
+              imageLayer: { ...clip.imageLayer, x: d.x, y: d.y },
+            });
+        }}
+        onPointerUp={() => {
+          const d = dragImage.current;
+          dragImage.current = null;
+          if (d) onPlaceImage?.(d.x, d.y);
+        }}
+        onPointerCancel={() => {
+          dragImage.current = null;
+          redraw();
+        }}
         aria-label="Edited video preview"
         width={Math.max(1, Math.round(aspectSize.width * previewScale))}
         height={Math.max(1, Math.round(aspectSize.height * previewScale))}
@@ -245,9 +327,12 @@ export default function VideoStudio({ active }: { active: boolean }) {
     [progress, setProgress] = useState<number | null>(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const [panel, setPanel] = useState<"Clip" | "Layers" | "Motion">("Clip");
+  const [music, setMusic] = useState<Soundtrack | null>(null),
+    [musicBusy, setMusicBusy] = useState(false);
   const [drag, setDrag] = useState(false);
-  const past = useRef<VideoClip[][]>([]),
-    future = useRef<VideoClip[][]>([]),
+  const past = useRef<ProjectSnapshot[]>([]),
+    future = useRef<ProjectSnapshot[]>([]),
     owned = useRef(new Set<string>()),
     alive = useRef(true),
     busyImport = useRef(false);
@@ -271,7 +356,10 @@ export default function VideoStudio({ active }: { active: boolean }) {
   // Release imported sources once their final visible or undoable edit is discarded.
   useEffect(() => {
     const kept = new Set(
-      [clips, ...past.current, ...future.current]
+      [
+        clips,
+        ...[...past.current, ...future.current].map((project) => project.clips),
+      ]
         .flat()
         .map((c) => c.asset.url),
     );
@@ -280,7 +368,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
         URL.revokeObjectURL(url);
         owned.current.delete(url);
       }
-  }, [clips]);
+  }, [clips, music, aspect]);
   const index = Math.max(
       0,
       clips.findIndex((c) => c.id === selected),
@@ -298,16 +386,18 @@ export default function VideoStudio({ active }: { active: boolean }) {
     ? outputSize(clips[0].asset, aspect)
     : { width: 640, height: 360 };
   const format = videoExportFormat(),
-    locked = progress !== null || importing;
+    locked = progress !== null || importing || musicBusy;
   function go(item: VideoClip, time = item.start) {
     select(item.id);
     setSourceTime(time);
     setSeek((s) => ({ sourceTime: time, key: s.key + 1 }));
   }
-  function edit(next: VideoClip[]) {
-    past.current = [...past.current.slice(-29), clips];
+  function edit(next: VideoClip[], nextMusic = music, nextAspect = aspect) {
+    past.current = [...past.current.slice(-29), { clips, music, aspect }];
     future.current = [];
     setClips(next);
+    setMusic(nextMusic);
+    setAspect(nextAspect);
     setNotice("");
   }
   function patch(changes: Partial<VideoClip>) {
@@ -323,14 +413,16 @@ export default function VideoStudio({ active }: { active: boolean }) {
       to = undo ? future : past;
     const next = from.current.pop();
     if (!next) return;
-    to.current.push(clips);
-    setClips(next);
+    to.current.push({ clips, music, aspect });
+    setClips(next.clips);
+    setMusic(next.music);
+    setAspect(next.aspect);
     setPlaying(false);
     setNotice("");
-    if (next.length) {
+    if (next.clips.length) {
       const focus =
-        next.find((c) => c.id === selected) ??
-        next[Math.min(index, next.length - 1)];
+        next.clips.find((c) => c.id === selected) ??
+        next.clips[Math.min(index, next.clips.length - 1)];
       go(focus);
     }
   }
@@ -393,9 +485,33 @@ export default function VideoStudio({ active }: { active: boolean }) {
   function split() {
     if (!clip || sourceTime - clip.start < EPS || clip.end - sourceTime < EPS)
       return;
-    const after = { ...clip, id: crypto.randomUUID(), start: sourceTime };
+    const midpoint = framingAt(
+      clip.effects,
+      (sourceTime - clip.start) / (clip.end - clip.start),
+    );
+    const after = {
+      ...clip,
+      id: crypto.randomUUID(),
+      start: sourceTime,
+      textLayers: clipTextLayers(clip.textLayers, sourceTime, clip.end),
+      effects: clip.effects && { ...clip.effects, ...midpoint, fadeIn: 0 },
+    };
     const next = clips.slice();
-    next.splice(index, 1, { ...clip, end: sourceTime }, after);
+    next.splice(
+      index,
+      1,
+      {
+        ...clip,
+        end: sourceTime,
+        textLayers: clipTextLayers(clip.textLayers, clip.start, sourceTime),
+        effects: clip.effects && {
+          ...clip.effects,
+          endFrame: clip.effects.endFrame ? midpoint : undefined,
+          fadeOut: 0,
+        },
+      },
+      after,
+    );
     edit(next);
     setPlaying(false);
     go(after);
@@ -409,6 +525,15 @@ export default function VideoStudio({ active }: { active: boolean }) {
     edit(next);
     setPlaying(false);
     go(moved);
+  }
+  function duplicate() {
+    if (!clip) return;
+    const copy = { ...clip, id: crypto.randomUUID() };
+    const next = clips.slice();
+    next.splice(index + 1, 0, copy);
+    edit(next);
+    setPlaying(false);
+    go(copy);
   }
   function remove() {
     const next = clips.filter((c) => c !== clip);
@@ -438,7 +563,13 @@ export default function VideoStudio({ active }: { active: boolean }) {
     controller.current = action;
     setProgress(0);
     try {
-      const blob = await exportVideo(clips, aspect, action.signal, setProgress);
+      const blob = await exportVideo(
+        clips,
+        aspect,
+        action.signal,
+        setProgress,
+        music,
+      );
       if (!alive.current || action.signal.aborted) return;
       const url = URL.createObjectURL(blob),
         a = document.createElement("a");
@@ -457,6 +588,36 @@ export default function VideoStudio({ active }: { active: boolean }) {
       if (alive.current) setProgress(null);
     }
   }
+  useEffect(() => {
+    if (!active || locked || !clip) return;
+    function key(event: KeyboardEvent) {
+      const el = event.target as HTMLElement;
+      if (
+        event.defaultPrevented ||
+        el.closest("input,textarea,select,[contenteditable=true]") ||
+        event.altKey
+      )
+        return;
+      const k = event.key.toLowerCase(),
+        mod = event.ctrlKey || event.metaKey;
+      if (mod && k === "z") {
+        event.preventDefault();
+        history(!event.shiftKey);
+      } else if (mod && k === "y") {
+        event.preventDefault();
+        history(false);
+      } else if (!mod && k === "s") {
+        event.preventDefault();
+        split();
+      } else if (!mod && k === " " && !el.closest("button,a,summary")) {
+        event.preventDefault();
+        if (!playing && cursor >= duration - 0.002) go(clips[0]);
+        setPlaying(!playing);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
   const button = (
     action: () => void,
     description: string,
@@ -503,7 +664,9 @@ export default function VideoStudio({ active }: { active: boolean }) {
           <h1>
             Video editor<span>.</span>
           </h1>
-          <p>Cut clips together, add captions, and export your movie.</p>
+          <p>
+            Cut clips together, layer titles and images, and mix a soundtrack.
+          </p>
         </div>
         <button
           className="upload"
@@ -518,6 +681,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
         ref={input}
         type="file"
         accept="video/*,.mp4,.m4v,.mov,.webm,.ogv"
+        aria-label="Import video files"
         multiple
         hidden
         onChange={(e) => {
@@ -553,6 +717,12 @@ export default function VideoStudio({ active }: { active: boolean }) {
                 playing={playing}
                 seek={seek}
                 onTime={setSourceTime}
+                onPlaceImage={
+                  !locked && !playing && panel === "Layers" && clip.imageLayer
+                    ? (x, y) =>
+                        patch({ imageLayer: { ...clip.imageLayer!, x, y } })
+                    : undefined
+                }
                 onEnd={ended}
                 onError={(msg) => {
                   setPlaying(false);
@@ -606,78 +776,126 @@ export default function VideoStudio({ active }: { active: boolean }) {
             </h2>
           </div>
           {clip ? (
-            <fieldset disabled={locked}>
-              <div className="vsName" title={clip.asset.name}>
-                <Film size={14} />
-                {clip.asset.name}
+            <>
+              <div
+                className="vsInspectorNav"
+                role="group"
+                aria-label="Clip tools"
+              >
+                {(["Clip", "Layers", "Motion"] as const).map((p) => (
+                  <button
+                    key={p}
+                    aria-pressed={panel === p}
+                    onClick={() => setPanel(p)}
+                  >
+                    {p}
+                  </button>
+                ))}
               </div>
-              <div className="vsTrim">
-                <TrimPoint
-                  key={clip.id + "in" + clip.start}
-                  name="in"
-                  value={clip.start}
-                  min={0}
-                  max={Math.max(0, clip.end - EPS)}
-                  change={(start) => patch({ start })}
-                />
-                <TrimPoint
-                  key={clip.id + "out" + clip.end}
-                  name="out"
-                  value={clip.end}
-                  min={Math.min(clip.asset.duration, clip.start + EPS)}
-                  max={clip.asset.duration}
-                  change={(end) => patch({ end })}
-                />
-              </div>
-              <label className="vsLine">
-                Playback speed
-                <select
-                  aria-label="Playback speed"
-                  value={clip.speed}
-                  onChange={(e) => patch({ speed: Number(e.target.value) })}
-                >
-                  {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map((v) => (
-                    <option key={v} value={v}>
-                      {v}×
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Range
-                name="Clip volume"
-                value={Math.round(clip.volume * 100)}
-                min={0}
-                max={100}
-                format={Math.round(clip.volume * 100) + "%"}
-                change={(v) => patch({ volume: v / 100 })}
-              />
-              <Range
-                name="Brightness"
-                value={Math.round(clip.brightness * 100)}
-                min={25}
-                max={175}
-                format={Math.round(clip.brightness * 100) + "%"}
-                change={(v) => patch({ brightness: v / 100 })}
-              />
-              <Range
-                name="Saturation"
-                value={Math.round(clip.saturation * 100)}
-                min={0}
-                max={200}
-                format={Math.round(clip.saturation * 100) + "%"}
-                change={(v) => patch({ saturation: v / 100 })}
-              />
-              <label className="vsCaption">
-                Caption
-                <input
-                  aria-label="Clip caption"
-                  maxLength={100}
-                  value={clip.caption}
-                  placeholder="Add text to this clip"
-                  onChange={(e) => patch({ caption: e.target.value })}
-                />
-              </label>
-            </fieldset>
+              <fieldset disabled={locked}>
+                <div className="vsName" title={clip.asset.name}>
+                  <Film size={14} />
+                  {clip.asset.name}
+                </div>
+                {panel === "Layers" ? (
+                  <div className="vsExtras">
+                    <TextLayers
+                      key={clip.id}
+                      layers={clip.textLayers ?? []}
+                      start={clip.start}
+                      end={clip.end}
+                      sourceTime={sourceTime}
+                      onChange={(textLayers) => patch({ textLayers })}
+                    />
+                    <ImageLayerPanel
+                      key={clip.id + "image"}
+                      layer={clip.imageLayer}
+                      disabled={locked}
+                      change={(imageLayer) => patch({ imageLayer })}
+                    />
+                  </div>
+                ) : panel === "Motion" ? (
+                  <div className="vsExtras">
+                    <ClipEffects
+                      value={clip.effects}
+                      duration={clipDuration(clip)}
+                      onChange={(effects) => patch({ effects })}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className="vsTrim">
+                      <TrimPoint
+                        key={clip.id + "in" + clip.start}
+                        name="in"
+                        value={clip.start}
+                        min={0}
+                        max={Math.max(0, clip.end - EPS)}
+                        change={(start) => patch({ start })}
+                      />
+                      <TrimPoint
+                        key={clip.id + "out" + clip.end}
+                        name="out"
+                        value={clip.end}
+                        min={Math.min(clip.asset.duration, clip.start + EPS)}
+                        max={clip.asset.duration}
+                        change={(end) => patch({ end })}
+                      />
+                    </div>
+                    <label className="vsLine">
+                      Playback speed
+                      <select
+                        aria-label="Playback speed"
+                        value={clip.speed}
+                        onChange={(e) =>
+                          patch({ speed: Number(e.target.value) })
+                        }
+                      >
+                        {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map((v) => (
+                          <option key={v} value={v}>
+                            {v}×
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Range
+                      name="Clip volume"
+                      value={Math.round(clip.volume * 100)}
+                      min={0}
+                      max={100}
+                      format={Math.round(clip.volume * 100) + "%"}
+                      change={(v) => patch({ volume: v / 100 })}
+                    />
+                    <Range
+                      name="Brightness"
+                      value={Math.round(clip.brightness * 100)}
+                      min={25}
+                      max={175}
+                      format={Math.round(clip.brightness * 100) + "%"}
+                      change={(v) => patch({ brightness: v / 100 })}
+                    />
+                    <Range
+                      name="Saturation"
+                      value={Math.round(clip.saturation * 100)}
+                      min={0}
+                      max={200}
+                      format={Math.round(clip.saturation * 100) + "%"}
+                      change={(v) => patch({ saturation: v / 100 })}
+                    />
+                    <label className="vsCaption">
+                      Caption
+                      <input
+                        aria-label="Clip caption"
+                        maxLength={100}
+                        value={clip.caption}
+                        placeholder="Add text to this clip"
+                        onChange={(e) => patch({ caption: e.target.value })}
+                      />
+                    </label>
+                  </>
+                )}
+              </fieldset>
+            </>
           ) : (
             <p className="vsHint">
               Select a clip to trim it and change its picture or sound.
@@ -783,6 +1001,37 @@ export default function VideoStudio({ active }: { active: boolean }) {
             </span>
           )}
         </div>
+        {clips.some((c) => c.textLayers?.length || c.imageLayer) && (
+          <div className="vsLayerTrack" aria-label="Layers by clip">
+            {clips.map((c, i) => (
+              <button
+                key={c.id}
+                disabled={locked}
+                onClick={() => {
+                  setPlaying(false);
+                  go(c);
+                  setPanel("Layers");
+                }}
+                style={{ flex: clipDuration(c) }}
+                title={c.asset.name}
+              >
+                {c.textLayers?.length || c.imageLayer
+                  ? [
+                      c.textLayers?.length
+                        ? c.textLayers.length +
+                          " title" +
+                          (c.textLayers.length === 1 ? "" : "s")
+                        : "",
+                      c.imageLayer ? "Image" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "—"}
+                <span className="sr-only"> on clip {i + 1}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="vsTools vsEditTools">
           <button
             className="vsAction"
@@ -809,6 +1058,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
             <ArrowRight size={15} />,
             !clip || index === clips.length - 1,
           )}
+          {button(duplicate, "Duplicate clip", <CopyPlus size={15} />, !clip)}
           {button(remove, "Remove selected clip", <Trash2 size={15} />, !clip)}
           {button(
             () => patch({ volume: clip.volume ? 0 : 1 }),
@@ -818,6 +1068,18 @@ export default function VideoStudio({ active }: { active: boolean }) {
           )}
         </div>
       </section>
+      <MusicTrack
+        track={music}
+        onChange={(value) => {
+          edit(clips, value);
+          setPlaying(false);
+        }}
+        cursor={cursor}
+        playing={playing && active && !locked}
+        duration={duration}
+        disabled={progress !== null || importing}
+        onLoadingChange={setMusicBusy}
+      />
       <section className="panel vsOutput">
         <label>
           Frame
@@ -825,7 +1087,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
             aria-label="Output frame"
             value={aspect}
             disabled={locked}
-            onChange={(e) => setAspect(e.target.value as VideoAspect)}
+            onChange={(e) => edit(clips, music, e.target.value as VideoAspect)}
           >
             {(["original", "16:9", "9:16", "1:1"] as const).map((v) => (
               <option key={v} value={v}>

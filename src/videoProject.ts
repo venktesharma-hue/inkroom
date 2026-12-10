@@ -1,3 +1,7 @@
+import type { TextLayer } from "./timedTitles";
+import type { ClipEffectSettings } from "./clipFraming";
+import type { ImageLayer } from "./ImageLayer";
+
 export type VideoAsset = {
   url: string;
   name: string;
@@ -17,6 +21,9 @@ export type VideoClip = {
   brightness: number;
   saturation: number;
   caption: string;
+  textLayers?: TextLayer[];
+  effects?: ClipEffectSettings;
+  imageLayer?: ImageLayer;
 };
 
 export type VideoAspect = "original" | "16:9" | "9:16" | "1:1";

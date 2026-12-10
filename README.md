@@ -62,6 +62,8 @@ The exposure and black-point transform in `src/exposure.ts` is adapted from [dar
 
 Open **Video editor** and choose **Import clips**, drop browser-playable videos, or select **Try sample clips**. Select a timeline clip to trim its in/out points, change speed and volume, adjust brightness and saturation, or add a caption. Scrub the playhead to split a clip, drag the clip thumbnails or use the move buttons to change playback order, or undo a clip edit. The photo and video workspaces keep their edits when you switch tabs within Inkroom. Reloading the page clears the local editing session.
 
+Use **Layers** on a selected clip to add timed titles and a transparent image overlay. Titles have independent in/out times, color, size and position. Drag an image on the paused preview to place it. **Motion** adjusts framing and picture fades. Turn on **Animate framing** to pan or zoom between a starting frame and an ending frame. The project-wide **Music** track mixes an imported audio file with the clips at its own start time and volume. Use the waveform to see where the track falls in the sequence. Space plays or pauses, S splits at the playhead, and Ctrl/Cmd+Z undoes an edit.
+
 Choose a landscape, portrait or square frame, or match the first clip. The editor fits each clip inside the chosen frame and keeps its proportions. Export uses the browser's supported video recorder and includes the clips’ sound. Keep the editor visible while recording. Export takes approximately the timeline duration. The browser selects WebM or MP4 according to its encoder support. Video and audio stay on the device.
 
 ## Studio controls

@@ -331,3 +331,57 @@
     max-width: 100%;
   }
 }
+.vsInspectorNav {
+  display: flex;
+  gap: 4px;
+  margin: 12px 15px 0;
+  padding: 3px;
+  border-radius: 7px;
+  background: #161914;
+}
+.vsInspectorNav button {
+  flex: 1;
+  padding: 5px 2px;
+  font-size: 0.81rem;
+  color: var(--muted);
+  border-radius: 5px;
+}
+.vsInspectorNav button[aria-pressed="true"] {
+  background: #35412d;
+  color: var(--lime);
+}
+.vsExtras,
+.layerPanel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-column: 1/-1;
+}
+.layerPanel {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.vsLayerTrack {
+  display: flex;
+  gap: 3px;
+  margin: 6px 16px;
+  overflow-x: auto;
+}
+.vsLayerTrack button {
+  min-width: 35px;
+  color: #e6d6ee;
+  background: #382c3f;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px;
+}
+.vsExtras .vsTrim {
+  min-width: 0;
+}
+.vsExtras input[type="color"] {
+  width: 42px;
+  height: 25px;
+}
