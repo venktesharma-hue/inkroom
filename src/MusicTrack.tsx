@@ -17,60 +17,6 @@ type Props = {
   onLoadingChange?: (loading: boolean) => void;
 };
 
-function Waveform({
-  track,
-  duration,
-  cursor,
-}: {
-  track: Soundtrack;
-  duration: number;
-  cursor: number;
-}) {
-  const end = track.start + track.buffer.duration;
-  const span = duration || end;
-  const left = Math.min(1, track.start / span);
-  const visible = Math.min(
-    track.buffer.duration,
-    Math.max(0, span - track.start),
-  );
-  const bins = (track.peaks.length * visible) / track.buffer.duration;
-  return (
-    <div className="relative mx-4 my-2 h-9 overflow-hidden rounded border border-[#374b43] bg-[#161c18]">
-      {visible > 0 && (
-        <svg
-          aria-hidden="true"
-          viewBox={`0 0 ${bins} 2`}
-          preserveAspectRatio="none"
-          className="absolute inset-y-0 h-full bg-[#253f32] text-[#a3d7b5]"
-          style={{
-            left: left * 100 + "%",
-            width: (visible / span) * 100 + "%",
-            opacity: track.muted ? 0.45 : 1,
-          }}
-        >
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="0.7"
-            d={track.peaks
-              .slice(0, Math.ceil(bins))
-              .map((v, i) => {
-                const peak = Math.max(0.025, Math.min(1, v));
-                return `M${i + 0.4},${1 - peak}v${peak * 2}`;
-              })
-              .join(" ")}
-          />
-        </svg>
-      )}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 w-px bg-white"
-        style={{ left: Math.min(1, cursor / span) * 100 + "%" }}
-      />
-    </div>
-  );
-}
-
 export default function MusicTrack({
   track,
   onChange,
@@ -219,7 +165,6 @@ export default function MusicTrack({
               {timeLabel(track.buffer.duration)}
             </small>
           </div>
-          <Waveform track={track} cursor={cursor} duration={duration} />
           <fieldset
             className="flex min-w-0 flex-wrap items-center gap-4 px-4 pb-3 text-sm"
             disabled={locked}

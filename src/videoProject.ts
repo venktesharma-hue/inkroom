@@ -1,5 +1,6 @@
 import type { TextLayer } from "./timedTitles";
 import type { ClipEffectSettings } from "./clipFraming";
+import type { ClipTransition } from "./clipTransitions";
 import type { ImageLayer } from "./ImageLayer";
 
 export type VideoAsset = {
@@ -23,6 +24,8 @@ export type VideoClip = {
   caption: string;
   textLayers?: TextLayer[];
   effects?: ClipEffectSettings;
+  /** Effect at the cut leading into this clip. */
+  transition?: ClipTransition;
   imageLayer?: ImageLayer;
 };
 

@@ -1,5 +1,6 @@
 export type TextLayer = {
   id: string;
+  origin?: "speech";
   text: string;
   start: number;
   end: number;

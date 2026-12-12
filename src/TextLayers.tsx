@@ -4,6 +4,7 @@ import type { TextLayer } from "./timedTitles";
 
 type Props = {
   layers: TextLayer[];
+  initialSelection?: string;
   start: number;
   end: number;
   sourceTime: number;
@@ -50,13 +51,14 @@ function TimeField({
 }
 
 export function TextLayers({
+  initialSelection = "",
   layers,
   start,
   end,
   sourceTime,
   onChange,
 }: Props) {
-  const [selection, setSelection] = useState("");
+  const [selection, setSelection] = useState(initialSelection);
   const current =
     layers.find((layer) => layer.id === selection) ?? layers.at(-1);
   const minSpan = Math.min(0.01, end - start);

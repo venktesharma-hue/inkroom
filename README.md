@@ -64,6 +64,12 @@ Open **Video editor** and choose **Import clips**, drop browser-playable videos,
 
 Use **Layers** on a selected clip to add timed titles and a transparent image overlay. Titles have independent in/out times, color, size and position. Drag an image on the paused preview to place it. **Motion** adjusts framing and picture fades. Turn on **Animate framing** to pan or zoom between a starting frame and an ending frame. The project-wide **Music** track mixes an imported audio file with the clips at its own start time and volume. Use the waveform to see where the track falls in the sequence. Space plays or pauses, S splits at the playhead, and Ctrl/Cmd+Z undoes an edit.
 
+The bottom timeline lines up video thumbnails, timed text and the music waveform under one playhead. Drag the ruler to scrub, use its arrow keys to step through frames, and zoom in to work on a short cut. Click a caption block to jump to it and edit its text or timing in **Layers**.
+
+Click the join between two clips to choose **Dip to black**, **Dip to white**, **Wipe left**, **Shutters**, **Iris** or **Zoom through**. Set the duration from 0.1 to 2 seconds. The effect spans the end of one clip and the start of the next. Short clips automatically shorten the effect to fit.
+
+For automatic English captions, select a clip and choose **Layers → Generate captions**. On first use, the browser loads the bundled 41 MB English model from the site. Speech recognition runs on the device. Each phrase becomes an editable layer that appears in preview and in the exported movie. Regenerating replaces that clip’s automatic captions, including edits to those captions. Undo restores the previous version. Recognition depends on the browser’s ability to decode the clip’s audio.
+
 Choose a landscape, portrait or square frame, or match the first clip. The editor fits each clip inside the chosen frame and keeps its proportions. Export uses the browser's supported video recorder and includes the clips’ sound. Keep the editor visible while recording. Export takes approximately the timeline duration. The browser selects WebM or MP4 according to its encoder support. Video and audio stay on the device.
 
 ## Studio controls
@@ -107,6 +113,11 @@ src/
   App.tsx                    Studio controls, file loading, render lifecycle and PNG export
   main.tsx                   React entry
   VideoStudio.tsx              Clip timeline, preview and inspector
+  Timeline.tsx                 Time ruler, filmstrips, layer blocks and music waveform
+  timeline.css                 Timeline layout and track styling
+  clipTransitions.ts           Cut effects shared by preview and export
+  TransitionPicker.tsx         Transition style and duration controls
+  speechCaptions.ts            Local English recognition and caption timing
   videoProject.ts              Clip timing and output dimensions
   videoEngine.ts               Local media decoding, drawing and export
   video.css                    Responsive video workspace styles
@@ -123,6 +134,7 @@ src/
 scripts/prepare-model.mjs     Version-pinned, hash-checked model provisioning
 public/
   sample.jpg                 Bundled Alpine photograph
+  speech/model.tar.gz        Bundled Vosk English speech model
   video/                     Sample clips derived from the Alpine photo
   presets/                   Preset thumbnails derived from the actual filters
   SAMPLE.txt                 Sample photo credits and license

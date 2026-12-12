@@ -1,0 +1,6 @@
+Inkroom bundles vosk-model-small-en-us-0.15 by Alpha Cephei and uses vosk-browser 0.0.8 by Ciaran O'Reilly. Both are distributed under the Apache License, Version 2.0, included in Apache-2.0.txt.
+
+Model catalog: https://alphacephei.com/vosk/models
+Browser library: https://github.com/ccoreilly/vosk-browser
+Tar archive: https://huggingface.co/pwndl11/vosk-model-small-en-us-0.15/blob/main/model.tar.gz
+SHA-256: 92e22f0dbf60108ec5e9516cfa7f429f910a9e7c4a0719758c9fe9c5a2615d48

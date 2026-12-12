@@ -41,6 +41,9 @@ import type { Soundtrack } from "./soundtrack";
 import { TextLayers } from "./TextLayers";
 import { clipTextLayers } from "./timedTitles";
 import { ImageLayerPanel } from "./ImageLayer";
+import Timeline from "./Timeline";
+import TransitionPicker from "./TransitionPicker";
+import type { ClipTransition } from "./clipTransitions";
 import "./video.css";
 
 const base = import.meta.env.BASE_URL;
@@ -127,6 +130,8 @@ type ProjectSnapshot = {
 type Seek = { sourceTime: number; key: number };
 function Player({
   clip,
+  incoming,
+  outgoing,
   aspectSize,
   playing,
   seek,
@@ -137,6 +142,8 @@ function Player({
   onError,
 }: {
   clip: VideoClip;
+  incoming?: ClipTransition;
+  outgoing?: ClipTransition;
   aspectSize: { width: number; height: number };
   playing: boolean;
   seek: Seek;
@@ -148,12 +155,12 @@ function Player({
 }) {
   const media = useRef<HTMLVideoElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
-  const latest = useRef({ clip, onTime, onEnd, onError, seek });
-  latest.current = { clip, onTime, onEnd, onError, seek };
+  const latest = useRef({ clip, incoming, outgoing, onTime, onEnd, onError, seek });
+  latest.current = { clip, incoming, outgoing, onTime, onEnd, onError, seek };
   const redraw = useCallback(() => {
     const ctx = canvas.current?.getContext("2d");
     if (ctx && media.current)
-      drawVideoFrame(ctx, media.current, latest.current.clip);
+      drawVideoFrame(ctx, media.current, latest.current.clip, latest.current.incoming, latest.current.outgoing);
   }, []);
   useEffect(() => {
     const el = media.current;
@@ -163,7 +170,7 @@ function Player({
       el.playbackRate = clip.speed;
     }
     redraw();
-  }, [clip, aspectSize.width, aspectSize.height, redraw]);
+  }, [clip, incoming, outgoing, aspectSize.width, aspectSize.height, redraw]);
   useEffect(() => {
     const el = media.current!;
     function jump() {
@@ -297,7 +304,7 @@ function Player({
             drawVideoFrame(ctx, media.current, {
               ...clip,
               imageLayer: { ...clip.imageLayer, x: d.x, y: d.y },
-            });
+            }, incoming, outgoing);
         }}
         onPointerUp={() => {
           const d = dragImage.current;
@@ -327,9 +334,12 @@ export default function VideoStudio({ active }: { active: boolean }) {
     [progress, setProgress] = useState<number | null>(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
-  const [panel, setPanel] = useState<"Clip" | "Layers" | "Motion">("Clip");
+  const [panel, setPanel] = useState<"Clip" | "Layers" | "Motion" | "Transition">("Clip");
   const [music, setMusic] = useState<Soundtrack | null>(null),
     [musicBusy, setMusicBusy] = useState(false);
+  const [layerRequest, setLayerRequest] = useState({ id: "", key: 0 });
+  const [captionProgress, setCaptionProgress] = useState("");
+  const [captionMessage, setCaptionMessage] = useState({ clipId: "", text: "" });
   const [drag, setDrag] = useState(false);
   const past = useRef<ProjectSnapshot[]>([]),
     future = useRef<ProjectSnapshot[]>([]),
@@ -386,7 +396,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
     ? outputSize(clips[0].asset, aspect)
     : { width: 640, height: 360 };
   const format = videoExportFormat(),
-    locked = progress !== null || importing || musicBusy;
+    locked = progress !== null || importing || musicBusy || Boolean(captionProgress);
   function go(item: VideoClip, time = item.start) {
     select(item.id);
     setSourceTime(time);
@@ -407,6 +417,32 @@ export default function VideoStudio({ active }: { active: boolean }) {
     edit(clips.map((c) => (c.id === clip.id ? next : c)));
     if (sourceTime < next.start || sourceTime > next.end)
       go(next, Math.max(next.start, Math.min(next.end, sourceTime)));
+  }
+  async function generateCaptions() {
+    if (!clip || locked || controller.current) return;
+    const job = new AbortController();
+    controller.current = job;
+    setPlaying(false);
+    setCaptionProgress("Opening audio...");
+    setCaptionMessage({ clipId: clip.id, text: "" });
+    try {
+      const { transcribeClip } = await import("./speechCaptions");
+      const cues = await transcribeClip(clip, job.signal, setCaptionProgress);
+      if (job.signal.aborted) return;
+      if (cues.length) {
+        patch({ textLayers: [...(clip.textLayers ?? []).filter(layer => layer.origin !== "speech"), ...cues] });
+        setLayerRequest(r => ({ id: cues[0].id, key: r.key + 1 }));
+      }
+      setCaptionMessage({ clipId: clip.id, text: cues.length
+        ? `${cues.length} caption${cues.length === 1 ? "" : "s"} added. Select a caption on the timeline to edit it.`
+        : "No English speech was detected in this part of the clip." });
+    } catch (err) {
+      if (!job.signal.aborted && alive.current)
+        setCaptionMessage({ clipId: clip.id, text: err instanceof Error ? err.message : "Could not read the speech in this clip." });
+    } finally {
+      controller.current = null;
+      if (alive.current) setCaptionProgress("");
+    }
   }
   function history(undo: boolean) {
     const from = undo ? past : future,
@@ -493,6 +529,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
       ...clip,
       id: crypto.randomUUID(),
       start: sourceTime,
+      transition: undefined,
       textLayers: clipTextLayers(clip.textLayers, sourceTime, clip.end),
       effects: clip.effects && { ...clip.effects, ...midpoint, fadeIn: 0 },
     };
@@ -528,7 +565,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
   }
   function duplicate() {
     if (!clip) return;
-    const copy = { ...clip, id: crypto.randomUUID() };
+    const copy = { ...clip, id: crypto.randomUUID(), transition: undefined };
     const next = clips.slice();
     next.splice(index + 1, 0, copy);
     edit(next);
@@ -712,6 +749,8 @@ export default function VideoStudio({ active }: { active: boolean }) {
             {clip ? (
               <Player
                 clip={clip}
+                incoming={index > 0 ? clip.transition : undefined}
+                outgoing={clips[index + 1]?.transition}
                 aspectSize={size}
                 active={active}
                 playing={playing}
@@ -782,9 +821,10 @@ export default function VideoStudio({ active }: { active: boolean }) {
                 role="group"
                 aria-label="Clip tools"
               >
-                {(["Clip", "Layers", "Motion"] as const).map((p) => (
+                {(["Clip", "Layers", "Motion", "Transition"] as const).map((p) => (
                   <button
                     key={p}
+                    disabled={locked}
                     aria-pressed={panel === p}
                     onClick={() => setPanel(p)}
                   >
@@ -792,6 +832,20 @@ export default function VideoStudio({ active }: { active: boolean }) {
                   </button>
                 ))}
               </div>
+              {panel === "Layers" && (
+                <div className="vsSpeech">
+                  <h3>Auto captions</h3>
+                  <p>English speech. 41 MB on first use. Audio stays on your device.</p>
+                  {captionProgress ? (
+                    <button className="vsAction" onClick={() => controller.current?.abort()}>Cancel captions</button>
+                  ) : (
+                    <button className="vsAction" disabled={locked} onClick={generateCaptions}>
+                      {clip.textLayers?.some(layer => layer.origin === "speech") ? "Regenerate captions" : "Generate captions"}
+                    </button>
+                  )}
+                  <span role="status">{captionProgress || (captionMessage.clipId === clip.id && captionMessage.text)}</span>
+                </div>
+              )}
               <fieldset disabled={locked}>
                 <div className="vsName" title={clip.asset.name}>
                   <Film size={14} />
@@ -800,7 +854,8 @@ export default function VideoStudio({ active }: { active: boolean }) {
                 {panel === "Layers" ? (
                   <div className="vsExtras">
                     <TextLayers
-                      key={clip.id}
+                      key={clip.id + layerRequest.key}
+                      initialSelection={layerRequest.id}
                       layers={clip.textLayers ?? []}
                       start={clip.start}
                       end={clip.end}
@@ -814,6 +869,9 @@ export default function VideoStudio({ active }: { active: boolean }) {
                       change={(imageLayer) => patch({ imageLayer })}
                     />
                   </div>
+                ) : panel === "Transition" ? (
+                  index > 0 ? <TransitionPicker value={clip.transition} onChange={transition => patch({ transition })} /> :
+                    <p className="vsHint">Select the join between two clips on the timeline to add a transition.</p>
                 ) : panel === "Motion" ? (
                   <div className="vsExtras">
                     <ClipEffects
@@ -935,103 +993,18 @@ export default function VideoStudio({ active }: { active: boolean }) {
             </button>
           </div>
         </div>
-        <div className="vsTrack" aria-label="Video timeline">
-          {clips.length ? (
-            clips.map((c, i) => (
-              <button
-                key={c.id}
-                draggable={!locked}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData("application/x-inkroom-clip", c.id);
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                onDragOver={(e) => {
-                  if (
-                    e.dataTransfer.types.includes("application/x-inkroom-clip")
-                  )
-                    e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  if (
-                    locked ||
-                    !e.dataTransfer.types.includes("application/x-inkroom-clip")
-                  )
-                    return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const id = e.dataTransfer.getData(
-                    "application/x-inkroom-clip",
-                  );
-                  move(
-                    clips.findIndex((item) => item.id === id),
-                    i,
-                  );
-                }}
-                disabled={locked}
-                aria-label={"Select clip " + (i + 1) + ": " + c.asset.name}
-                aria-pressed={c.id === clip?.id}
-                onClick={() => {
-                  setPlaying(false);
-                  go(c);
-                }}
-                style={{
-                  flexGrow: Math.max(0.5, Math.min(5, clipDuration(c))),
-                }}
-              >
-                <img
-                  className="vsShot"
-                  src={c.asset.thumbnail}
-                  draggable={false}
-                  alt=""
-                />
-                <span>
-                  <Film size={14} />
-                  {c.asset.name}
-                </span>
-                <small>
-                  {timeLabel(clipDuration(c))}
-                  {c.caption ? " · CC" : ""}
-                  {c.volume === 0 ? " · Muted" : ""}
-                </small>
-              </button>
-            ))
-          ) : (
-            <span className="vsHint">
-              Imported clips appear here in playback order.
-            </span>
-          )}
-        </div>
-        {clips.some((c) => c.textLayers?.length || c.imageLayer) && (
-          <div className="vsLayerTrack" aria-label="Layers by clip">
-            {clips.map((c, i) => (
-              <button
-                key={c.id}
-                disabled={locked}
-                onClick={() => {
-                  setPlaying(false);
-                  go(c);
-                  setPanel("Layers");
-                }}
-                style={{ flex: clipDuration(c) }}
-                title={c.asset.name}
-              >
-                {c.textLayers?.length || c.imageLayer
-                  ? [
-                      c.textLayers?.length
-                        ? c.textLayers.length +
-                          " title" +
-                          (c.textLayers.length === 1 ? "" : "s")
-                        : "",
-                      c.imageLayer ? "Image" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : "—"}
-                <span className="sr-only"> on clip {i + 1}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <Timeline
+          clips={clips} music={music} cursor={cursor} selectedId={clip?.id ?? ""}
+          disabled={locked} onSeek={scrub} onMove={move}
+          onSelect={i => { setPlaying(false); go(clips[i]); }}
+          onLayer={(i, time, id) => {
+            setPlaying(false);
+            go(clips[i], time);
+            setPanel(id === "caption" ? "Clip" : "Layers");
+            setLayerRequest(r => ({ id, key: r.key + 1 }));
+          }}
+          onTransition={i => { setPlaying(false); go(clips[i]); setPanel("Transition"); }}
+        />
         <div className="vsTools vsEditTools">
           <button
             className="vsAction"
@@ -1077,7 +1050,7 @@ export default function VideoStudio({ active }: { active: boolean }) {
         cursor={cursor}
         playing={playing && active && !locked}
         duration={duration}
-        disabled={progress !== null || importing}
+        disabled={progress !== null || importing || Boolean(captionProgress)}
         onLoadingChange={setMusicBusy}
       />
       <section className="panel vsOutput">

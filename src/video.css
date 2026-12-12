@@ -385,3 +385,28 @@
   width: 42px;
   height: 25px;
 }
+
+.vsSpeech {
+  display: grid;
+  gap: 6px;
+  margin: 12px 15px 0;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+.vsSpeech h3 { font-size: .9rem; font-weight: 650; }
+.vsSpeech p, .vsSpeech [role=status] { font-size: .78rem; color: var(--muted); }
+.vsSpeech .vsAction { justify-self: start; }
+.vsSpeech [role=status]:empty { display: none; }
+.videoStudio .intro { margin-block: 16px; }
+@media (min-width: 691px) {
+  .vsWorkspace { grid-template-columns: minmax(0, 1fr) clamp(260px, 30%, 370px); }
+  .vsInspector { max-height: clamp(355px, calc(42vh + 102px), 567px); overflow: auto; }
+  .vsInspectorNav { flex-shrink: 0; }
+}
+@media (max-width: 690px) {
+  .videoStudio:not([hidden]) { display: flex; flex-direction: column; }
+  .vsWorkspace { display: contents; }
+  .vsInspector, .vsTimeline ~ section, .videoStudio footer { order: 1; }
+  .vsInspector { margin-top: 12px; }
+  .vsInspector > fieldset > fieldset { grid-column: 1/-1; }
+}

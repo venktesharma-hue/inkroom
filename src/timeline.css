@@ -1,0 +1,274 @@
+.tlEditor {
+  padding: 0 14px 8px;
+  min-width: 0;
+}
+.tlTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0;
+}
+.tlTime {
+  color: var(--lime);
+  font:
+    0.8rem/1.2 ui-monospace,
+    Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.tlTime span {
+  color: var(--muted);
+}
+.tlZoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tlZoom button {
+  display: grid;
+  place-items: center;
+  min-width: 27px;
+  height: 27px;
+  font:
+    0.78rem ui-monospace,
+    monospace;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #252b23;
+}
+.tlBody {
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr);
+  border-radius: 8px;
+  border: 1px solid #3a4336;
+  background: #171b16;
+  overflow: hidden;
+}
+.tlLabels {
+  border-right: 1px solid #424b3d;
+  color: #c3cdbd;
+  background: #232820;
+  user-select: none;
+}
+.tlLabels > div {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 0.72rem;
+  border-bottom: 1px solid #333c30;
+}
+.tlRulerLabel,
+.tlRuler {
+  height: 29px;
+}
+.tlVideoLabel,
+.tlEditor .tlClips {
+  height: 65px;
+}
+.tlAudioLabel,
+.tlAudio {
+  height: 37px;
+}
+.tlScroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #687759 #1b2018;
+}
+.tlContent {
+  position: relative;
+  min-width: 100%;
+}
+.tlRuler {
+  touch-action: none;
+  cursor: ew-resize;
+  position: relative;
+  user-select: none;
+  background: linear-gradient(90deg, #57604f 1px, transparent 1px) left bottom /
+    20px 5px repeat-x;
+  border-bottom: 1px solid #424b3d;
+}
+.tlRuler span {
+  position: absolute;
+  top: 3px;
+  white-space: nowrap;
+  padding-left: 4px;
+  color: #a5b39d;
+  font:
+    0.67rem ui-monospace,
+    Consolas,
+    monospace;
+}
+.tlEditor .tlClips {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  min-height: 0;
+  display: block;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: #151914;
+}
+.tlEditor .tlClips button {
+  position: absolute;
+  top: 5px;
+  height: 55px;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #546a48;
+  border-radius: 4px;
+  text-align: left;
+  color: #deead5;
+  background: #34432e;
+}
+.tlEditor .tlClips button[aria-pressed="true"] {
+  border: 2px solid var(--lime);
+}
+.tlEditor .tlClips .tlClipName {
+  display: block;
+  top: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.71rem;
+  line-height: 18px;
+  padding: 0 4px;
+}
+.tlEditor .tlClips .tlFilm {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  width: 100%;
+  height: 35px;
+  pointer-events: none;
+}
+.tlEditor .tlClips .tlFilm img {
+  flex: 1 1 0;
+  width: 0;
+  height: 100%;
+  min-width: 0;
+  object-fit: cover;
+  float: none;
+  border-radius: 0;
+  margin: 0;
+}
+.tlHint {
+  display: block;
+  padding: 21px 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.tlCuts {
+  position: relative;
+  height: 0;
+  z-index: 2;
+}
+.tlCuts button {
+  position: absolute;
+  top: -22px;
+  transform: translateX(-50%);
+  border: 1px solid #829773;
+  border-radius: 4px;
+  width: 20px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  color: #e5f2da;
+  background: #293026;
+  box-shadow: 0 1px 3px #1118;
+}
+.tlCuts button:not([data-kind="cut"]) {
+  color: #202815;
+  background: var(--lime);
+  border-color: #b9d784;
+}
+.tlCues,
+.tlAudio {
+  cursor: crosshair;
+  touch-action: pan-x;
+  position: relative;
+  border-top: 1px solid #353d32;
+  background: linear-gradient(90deg, #252c23 1px, transparent 1px) left top /
+    10% 100%;
+}
+.tlCues button {
+  position: absolute;
+  min-width: 1px;
+  margin: 0;
+  padding: 1px 4px;
+  border: 1px solid #714c71;
+  height: 21px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-size: 0.73rem;
+  border-radius: 3px;
+  background: #422f46;
+  color: #eed6f0;
+}
+.tlAudio > div {
+  position: absolute;
+  height: 28px;
+  top: 4px;
+  border-radius: 3px;
+  background: #263e3f;
+  overflow: hidden;
+  color: #77aeb0;
+}
+.tlAudio svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.tlAudio span {
+  position: absolute;
+  left: 5px;
+  bottom: 1px;
+  color: #e0f3ee;
+  font-size: 0.67rem;
+  text-shadow: 1px 1px 2px #172125;
+  white-space: nowrap;
+}
+.tlNeedle {
+  pointer-events: none;
+  position: absolute;
+  width: 1px;
+  top: 0;
+  bottom: 0;
+  background: #f3f7d6;
+  z-index: 3;
+  box-shadow: 1px 0 2px #121508aa;
+}
+.tlNeedle > div {
+  position: absolute;
+  left: -6px;
+  top: 0;
+  width: 13px;
+  height: 15px;
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+  background: var(--lime);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ew-resize;
+}
+@media (max-width: 690px) {
+  .tlEditor {
+    padding: 0 8px 5px;
+  }
+  .tlBody {
+    grid-template-columns: 55px minmax(0, 1fr);
+  }
+  .tlLabels > div {
+    padding: 0 4px;
+    gap: 3px;
+    font-size: 0.65rem;
+  }
+  .tlLabels svg {
+    width: 12px;
+  }
+}

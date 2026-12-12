@@ -1,4 +1,5 @@
 import { drawTextLayers } from "./timedTitles";
+import { drawBoundaryTransition, type ClipTransition } from "./clipTransitions";
 import { drawImageLayer } from "./ImageLayer";
 import { framePlacement, framingAt, drawClipFade } from "./clipFraming";
 import { scheduleSoundtrack, type Soundtrack } from "./soundtrack";
@@ -117,6 +118,8 @@ export function drawVideoFrame(
   ctx: CanvasRenderingContext2D,
   video: HTMLVideoElement,
   clip: VideoClip,
+  incoming?: ClipTransition,
+  outgoing?: ClipTransition,
 ) {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = "#090b09";
@@ -185,6 +188,7 @@ export function drawVideoFrame(
     ctx.restore();
   }
   drawTextLayers(ctx, clip.textLayers, video.currentTime);
+  drawBoundaryTransition(ctx, clip, video.currentTime, incoming, outgoing);
 }
 export function videoExportFormat() {
   if (
@@ -317,7 +321,11 @@ export async function exportVideo(
     };
     const total = projectDuration(clips);
     let elapsed = 0;
-    for (const clip of clips) {
+    for (const [index, clip] of clips.entries()) {
+      const incoming = index > 0 ? clip.transition : undefined;
+      const outgoing = clips[index + 1]?.transition;
+      const drawFrame = () =>
+        drawVideoFrame(ctx, video, clip, incoming, outgoing);
       controller.signal.throwIfAborted();
       if (video.getAttribute("src") !== clip.asset.url) {
         const ready = mediaEvent(video, "loadeddata", controller.signal);
@@ -331,7 +339,7 @@ export async function exportVideo(
       }
       video.playbackRate = clip.speed;
       gain.gain.value = clip.volume;
-      drawVideoFrame(ctx, video, clip);
+      drawFrame();
       if (recorder.state === "inactive") recorder.start(250);
       else recorder.resume();
       let stopMusic: (() => void) | undefined;
@@ -347,7 +355,7 @@ export async function exportVideo(
             Math.max(0, clipDuration(clip) - local),
           );
         }
-        drawVideoFrame(ctx, video, clip);
+        drawFrame();
         onProgress(
           Math.min(
             0.999,
